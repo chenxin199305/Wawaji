@@ -3,5 +3,7 @@
 !.gitignore
 !MISSIONS.md
 !README.md
+!.github/
+!.github/**
 !Wawaji/
 !Wawaji/**
