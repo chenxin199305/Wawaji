@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1a1030">
+  <meta name="description" content="Wawaji — a cute, fully offline claw machine game. Insert a coin, line up the claw, and win a plush pal.">
+  <title>Wawaji — Lucky Claw</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23ff6b9d'/%3E%3Cpath d='M20 14v14a12 12 0 0 0 24 0V14M32 40v12M22 52h20' fill='none' stroke='%23fff6e9' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <span class="ambient-star s1"></span>
+    <span class="ambient-star s2"></span>
+    <span class="ambient-star s3"></span>
+    <span class="ambient-star s4"></span>
+    <span class="ambient-star s5"></span>
+    <span class="ambient-star s6"></span>
+    <span class="ambient-glow"></span>
+  </div>
+
+  <header class="hud">
+    <div class="hud-brand">
+      <span class="hud-logo">WAWAJI</span>
+      <span class="hud-tag">LUCKY CLAW</span>
+    </div>
+    <dl class="stats">
+      <div class="stat">
+        <dt>Credit</dt>
+        <dd id="stat-credit">0</dd>
+      </div>
+      <div class="stat">
+        <dt>Prizes</dt>
+        <dd id="stat-prizes">0</dd>
+      </div>
+      <div class="stat">
+        <dt>Tries</dt>
+        <dd id="stat-attempts">0</dd>
+      </div>
+    </dl>
+    <div class="hud-actions">
+      <button class="icon-btn" id="btn-mute" type="button" aria-label="Mute sound" aria-pressed="false">
+        <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+        <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9l6 6M22 9l-6 6"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-reset" type="button" aria-label="Reset game and stats">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2.3 7.2M4 10V4m0 6h6"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="cabinet" id="cabinet" aria-label="Wawaji claw machine">
+      <div class="marquee">
+        <div class="bulbs" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <p class="marquee-kicker">★ PRIZE EVERY TIME ★</p>
+        <h1 class="marquee-title">WAWAJI</h1>
+        <p class="marquee-sub">LUCKY&nbsp;CLAW</p>
+      </div>
+
+      <div class="machine">
+        <div class="glass" id="glass">
+          <div class="interior" aria-hidden="true">
+            <div class="sky-glow"></div>
+            <div class="moon"></div>
+            <span class="sky-star a"></span>
+            <span class="sky-star b"></span>
+            <span class="sky-star c"></span>
+            <span class="sky-star d"></span>
+            <div class="cloud c1"></div>
+            <div class="cloud c2"></div>
+            <div class="bunting"></div>
+            <div class="wall-sign">LUCKY<span>PRIZE</span></div>
+            <div class="floor-grid"></div>
+            <div class="floor-pad"></div>
+          </div>
+
+          <div class="chute" aria-hidden="true">
+            <span class="chute-label">PRIZE</span>
+            <span class="chute-flap"></span>
+          </div>
+
+          <div class="rail" aria-hidden="true"><span class="rail-shine"></span></div>
+
+          <div class="rig" id="rig" aria-hidden="true">
+            <div class="trolley">
+              <span class="trolley-bolt l"></span>
+              <span class="trolley-bolt r"></span>
+              <span class="trolley-lamp"></span>
+            </div>
+            <div class="cable" id="cable"></div>
+            <div class="claw" id="claw">
+              <svg class="claw-svg" viewBox="0 0 80 100">
+                <g class="claw-head">
+                  <path class="claw-post" d="M40 2v12"/>
+                  <rect class="claw-block" x="27" y="12" width="26" height="17" rx="7"/>
+                  <rect class="claw-block low" x="33" y="25" width="14" height="9" rx="4"/>
+                </g>
+                <g class="claw-prongs">
+                  <path class="claw-arm arm-left" d="M35 30 C28 48 20 58 15 78"/>
+                  <path class="claw-arm arm-right" d="M45 30 C52 48 60 58 65 78"/>
+                  <path class="claw-arm arm-mid" d="M40 31 L40 64"/>
+                  <path class="claw-tip tip-left" d="M15 78 C13 84 17 88 22 89"/>
+                  <path class="claw-tip tip-right" d="M65 78 C67 84 63 88 58 89"/>
+                </g>
+              </svg>
+              <span class="grip-readout" id="grip-readout" aria-hidden="true"></span>
+            </div>
+          </div>
+
+          <div class="pit" id="pit" aria-hidden="true"></div>
+          <canvas class="fx" id="fx" aria-hidden="true"></canvas>
+          <div class="glass-shine" aria-hidden="true"></div>
+
+          <p class="status" id="status" role="status" aria-live="polite">INSERT COIN TO PLAY</p>
+
+          <div class="result" id="result" hidden>
+            <div class="result-card">
+              <div class="result-art" id="result-art" aria-hidden="true"></div>
+              <h2 class="result-title" id="result-title">YOU WIN!</h2>
+              <p class="result-line" id="result-line"></p>
+              <button class="play-again" id="btn-again" type="button">PLAY AGAIN <span class="play-again-coin" aria-hidden="true"></span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="deck">
+          <div class="deck-buttons">
+            <button class="deck-btn move-btn" id="btn-left" type="button" aria-label="Move claw left" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>
+            <button class="drop-btn" id="btn-drop" type="button" aria-label="Drop the claw" disabled>
+              <span class="drop-btn-inner">DROP</span>
+              <span class="drop-btn-ring" aria-hidden="true"></span>
+            </button>
+            <button class="deck-btn move-btn" id="btn-right" type="button" aria-label="Move claw right" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+          <button class="coin-slot" id="btn-coin" type="button" aria-label="Insert a coin">
+            <span class="coin-slot-mouth" aria-hidden="true"><span class="coin"></span></span>
+            <span class="coin-slot-text">
+              <strong>INSERT COIN</strong>
+              <small>1 CREDIT &middot; PLAY FAIR</small>
+            </span>
+          </button>
+        </div>
+
+        <div class="prize-shelf">
+          <span class="shelf-label">PRIZE SHELF</span>
+          <div class="shelf-slots" id="shelf"></div>
+        </div>
+
+        <div class="cabinet-feet" aria-hidden="true"><span></span><span></span></div>
+      </div>
+    </section>
+    <p class="hint"><kbd>←</kbd><kbd>→</kbd> move <span class="dot">·</span> <kbd>space</kbd> drop <span class="dot">·</span> or use the buttons</p>
+  </main>
+
+  <div class="sr-only" id="live" aria-live="polite"></div>
+</body>
+</html>
