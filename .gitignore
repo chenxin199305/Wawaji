@@ -1,0 +1,7 @@
+# Tower workspace root: track only the Wawaji project and tower state.
+*
+!.gitignore
+!MISSIONS.md
+!README.md
+!Wawaji/
+!Wawaji/**
