@@ -14,7 +14,7 @@ const DROP_SPEED = 62;
 const LIFT_SPEED = 32;
 const RETURN_SPEED = 46;
 const CLOSE_MS = 540;
-const RELEASE_MS = 900;
+const RELEASE_MS = 500;
 const RESULT_MS = 3400;
 const PIT_COUNT = 8;
 const SHELF_SLOTS = 12;
@@ -43,12 +43,10 @@ export class Game {
     this.dolls = [];
     this.held = null;
     this.grip = 0;
-    this.caughtAny = 0;
     this.lastWon = null;
     this.x = HOME_X;
     this.tipY = TOP_Y;
     this.sway = 0;
-    this.time = 0;
     this.timers = new Set();
     this.glassH = 600;
     this.resultTimer = null;
@@ -243,7 +241,6 @@ export class Game {
     storage.saveAttempts(this.attempts);
     this.moveDirs = [];
     this.held = null;
-    this.caughtAny = 0;
     this.lastWon = null;
     this.hideResult();
     this.setState("dropping");
@@ -291,6 +288,7 @@ export class Game {
         target.state = "held";
         target.vx = 0;
         target.vy = 0;
+        target.el.classList.add("held");
         this.particles.burstAt(target.el, "spark", 12);
         audio.grab();
         this.claw.classList.remove("closed");
@@ -320,31 +318,37 @@ export class Game {
       doll.y = this.tipY + 7;
       doll.vx = rand(-5, 5);
       doll.vy = 26;
+      doll.el.classList.remove("held");
+      doll.el.classList.add("sliding");
       this.place(doll);
+      return; // the fall into the chute decides the outcome
     }
 
     this.after(RELEASE_MS, () => {
-      if (this.caughtAny > 0) this.finishWin();
-      else this.finishMiss();
+      if (this.state === "releasing") this.finishMiss();
     });
   }
 
   finishWin() {
+    if (this.state === "result") return;
     this.stopHolding();
+    audio.motorStop();
     this.setState("result");
     const name = dollName(this.lastWon);
     this.setStatus("PRIZE COLLECTED!");
     this.showResult(true, this.lastWon);
     audio.win();
-    this.shake("shake-hard");
-    this.particles.spawn(50, 12, "confetti", 60, 1.4);
-    this.particles.spawn(50, 55, "spark", 24, 1.2);
+    this.shake("shake");
+    this.particles.spawn(50, 12, "confetti", 28, 1.3);
+    this.particles.spawn(50, 55, "spark", 8, 1.1);
     this.announce(`You win! ${name} joined your prize shelf.`);
     this.resultTimer = this.after(RESULT_MS, () => this.endResult());
   }
 
   finishMiss() {
+    if (this.state === "result") return;
     this.stopHolding();
+    audio.motorStop();
     this.setState("result");
     this.setStatus("THE CLAW CAME BACK EMPTY", true);
     this.showResult(false, null);
@@ -416,6 +420,8 @@ export class Game {
     doll.vx = rand(-26, 26);
     doll.vy = rand(-24, 6);
     doll.rot = rand(-16, 16);
+    doll.el.classList.remove("held");
+    doll.el.classList.add("sliding");
     this.place(doll);
     this.claw.classList.remove("holding");
     this.claw.classList.add("closed");
@@ -431,10 +437,10 @@ export class Game {
     if (index === -1) return;
     this.dolls.splice(index, 1);
     if (doll.scaredTimer) clearTimeout(doll.scaredTimer);
+    doll.el.classList.remove("held", "sliding");
     doll.el.remove();
 
     if (won) {
-      this.caughtAny += 1;
       this.lastWon = doll.id;
       this.prizes.push(doll.id);
       storage.savePrizes(this.prizes);
@@ -447,6 +453,7 @@ export class Game {
       this.after(1500, () => {
         if (this.dolls.length < PIT_COUNT) this.spawnDoll();
       });
+      if (["lifting", "returning", "releasing"].includes(this.state)) this.finishWin();
     }
   }
 
@@ -482,7 +489,6 @@ export class Game {
     this.attempts = 0;
     this.prizes = [];
     this.grip = 0;
-    this.caughtAny = 0;
     this.lastWon = null;
     this.x = HOME_X;
     this.tipY = TOP_Y;
@@ -573,6 +579,7 @@ export class Game {
             doll.vx = 0;
             doll.state = "resting";
             doll.rot = rand(-6, 6);
+            doll.el.classList.remove("sliding");
             doll.el.classList.add("scared");
             doll.scaredTimer = setTimeout(() => doll.el.classList.remove("scared"), 500);
           }
@@ -593,7 +600,6 @@ export class Game {
   }
 
   update(dt) {
-    this.time += dt;
     const active = ACTIVE.has(this.state);
 
     if (this.state === "ready") {
@@ -633,6 +639,7 @@ export class Game {
       /* doll falls into the chute via physics */
     } else if (this.state === "result") {
       this.x = lerp(this.x, HOME_X, 0.1);
+      this.tipY = lerp(this.tipY, TOP_Y, 0.12);
     }
 
     if (active) this.applyClaw();

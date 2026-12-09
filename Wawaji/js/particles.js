@@ -1,6 +1,6 @@
 import { clamp, rand } from "./util.js";
 
-const MAX = 260;
+const MAX = 180;
 
 const PALETTES = {
   confetti: ["#ff6b9d", "#ffd166", "#8fd0ff", "#a8e6c4", "#ffb4c8", "#ffffff"],

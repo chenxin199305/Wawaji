@@ -165,7 +165,7 @@ button {
   text-shadow: 0 0 10px rgba(255, 209, 102, .45);
 }
 
-.hud-actions { display: flex; gap: 6px; }
+.hud-actions { display: flex; gap: 6px; margin-left: auto; }
 
 .icon-btn {
   width: 34px;
@@ -785,7 +785,7 @@ button {
 .doll--dino { --fur: #95dec2; --fur2: #d6f6e5; --accent: #4fae8e; }
 .doll--sheep { --fur: #f4ebdd; --fur2: #e6d3bd; --accent: #ffb4c8; }
 
-.doll.held { filter: drop-shadow(0 8px 6px rgba(20, 6, 24, .5)); transition: filter .2s; }
+.doll.held { filter: drop-shadow(0 8px 6px rgba(20, 6, 24, .5)); transition: filter .2s; z-index: 2; }
 .doll.sliding { transition: filter .2s; }
 
 /* FX canvas */
@@ -843,15 +843,19 @@ button {
   position: absolute;
   inset: 0;
   z-index: 20;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
   padding: 12px;
-  background: rgba(18, 7, 26, .58);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background: rgba(18, 7, 26, .66);
 }
 
 .result-card {
+  flex: none;
+  margin: auto 0;
   width: min(82%, 280px);
   padding: 14px 14px 12px;
   border-radius: 16px;
@@ -1191,6 +1195,41 @@ button {
   .marquee-kicker { display: none; }
   .stage { padding-bottom: 12px; }
   .hint { margin-top: 7px; }
+}
+
+@media (max-width: 430px) {
+  .hud {
+    width: calc(100vw - 10px);
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .icon-btn { width: 44px; height: 44px; }
+  .stat { min-width: 44px; }
+  .deck-btn { width: 48px; height: 46px; }
+  .coin-slot { min-height: 44px; }
+  .stage { padding-bottom: 6px; }
+}
+
+@media (max-width: 380px) {
+  .hud-brand { display: none; }
+}
+
+@media (max-width: 350px) {
+  .stage { padding-bottom: 2px; }
+}
+
+@media (max-width: 430px), (max-height: 640px) {
+  .result {
+    padding: 6px;
+  }
+  .result-card {
+    width: min(92%, 250px);
+    padding: 8px 10px 9px;
+  }
+  .result-art { display: none; }
+  .result-title { margin: 0 0 2px; font-size: 19px; }
+  .result-line { margin-bottom: 7px; font-size: 10px; line-height: 1.25; }
+  .play-again { padding: 7px 10px; font-size: 11px; white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
