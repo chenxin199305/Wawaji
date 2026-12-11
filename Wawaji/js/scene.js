@@ -8,9 +8,21 @@ export const WORLD = {
   railY: 6.62,
   homeX: -2.05,
   chute: { x: -2.35, halfW: 0.62, halfD: 0.78 },
+  grab: { reach: 0.62, zReach: 0.82 },
+  bounds: { minX: -2.58, maxX: 2.62, minZ: -1.12, maxZ: 1.12 },
 };
 
+export const HOME_Z = 0;
+
 const CAM_FOV = 36;
+const PARAMS = new URLSearchParams(window.location.search);
+const LOW_QUALITY = PARAMS.get("quality") === "low";
+const REDUCED_MOTION = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+function pixelRatio(width) {
+  if (LOW_QUALITY) return 1;
+  return Math.min(window.devicePixelRatio || 1, width < 620 ? 1.25 : 1.5);
+}
 
 function canvasTexture(w, h, draw) {
   const canvas = document.createElement("canvas");
@@ -30,6 +42,24 @@ function glowTexture(inner = "rgba(255,255,255,1)", outer = "rgba(255,255,255,0)
     grad.addColorStop(1, outer);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function aimTexture() {
+  return canvasTexture(128, 128, (ctx, w, h) => {
+    const grad = ctx.createRadialGradient(w / 2, h / 2, w * 0.16, w / 2, h / 2, w / 2);
+    grad.addColorStop(0, "rgba(255,255,255,.06)");
+    grad.addColorStop(0.55, "rgba(255,255,255,.1)");
+    grad.addColorStop(0.72, "rgba(255,255,255,.5)");
+    grad.addColorStop(0.83, "rgba(255,255,255,.95)");
+    grad.addColorStop(0.93, "rgba(255,255,255,.32)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "rgba(255,255,255,.8)";
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 3.5, 0, Math.PI * 2);
+    ctx.fill();
   });
 }
 
@@ -184,12 +214,12 @@ function paintPrizeLabel(tex) {
 }
 
 export function createWorld(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW_QUALITY, powerPreference: "high-performance" });
+  renderer.setPixelRatio(pixelRatio(window.innerWidth || 1280));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !LOW_QUALITY;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
@@ -381,14 +411,29 @@ export function createWorld(canvas) {
 
   /* ---------- claw ---------- */
 
-  const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, W * 2 - 0.3, 12), chrome());
-  rail.rotation.z = Math.PI / 2;
-  rail.position.set(0, WORLD.railY, 0);
-  cabinet.add(rail);
+  const railSpan = W - 0.34;
+  for (const side of [-1, 1]) {
+    const sideRail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, D * 2 - 0.3, 12), chrome());
+    sideRail.rotation.x = Math.PI / 2;
+    sideRail.position.set(side * railSpan, WORLD.railY, 0);
+    cabinet.add(sideRail);
+  }
+
+  const bridge = new THREE.Group();
+  bridge.position.set(0, WORLD.railY, HOME_Z);
+  cabinet.add(bridge);
+  const bridgeBar = new THREE.Mesh(new THREE.BoxGeometry(railSpan * 2 + 0.3, 0.08, 0.16), chrome(0xd9cbae, 0.34));
+  bridge.add(bridgeBar);
+  for (const side of [-1, 1]) {
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.24), chrome(0xb9a9c4, 0.4));
+    shoe.position.x = side * railSpan;
+    shoe.castShadow = true;
+    bridge.add(shoe);
+  }
 
   const trolley = new THREE.Group();
-  trolley.position.set(WORLD.homeX, WORLD.railY, 0);
-  cabinet.add(trolley);
+  trolley.position.set(WORLD.homeX, 0, 0);
+  bridge.add(trolley);
 
   const trolleyBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 0.42), chrome(0xe6dcea, 0.32));
   trolleyBody.castShadow = true;
@@ -453,6 +498,50 @@ export function createWorld(canvas) {
   trolleyLampHalo.position.copy(trolleyLamp.position);
   trolley.add(trolleyLampHalo);
 
+  /* ---------- aim assist decal ---------- */
+
+  const aim = new THREE.Mesh(
+    new THREE.PlaneGeometry(WORLD.grab.reach * 2, WORLD.grab.zReach * 2),
+    new THREE.MeshBasicMaterial({
+      map: aimTexture(),
+      color: 0xffd0e2,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    })
+  );
+  aim.rotation.x = -Math.PI / 2;
+  aim.position.y = -WORLD.railY + 0.02;
+  aim.renderOrder = 2;
+  aim.visible = false;
+  aim.name = "aim-decal";
+  trolley.add(aim);
+
+  const AIM_IDLE = { color: 0xffd0e2, opacity: 0.34, scale: 1 };
+  const AIM_GRAB = { color: 0xffc94f, opacity: 0.66, scale: 1.03 };
+  let aimVisible = false;
+  let aimCatchable = false;
+  let aimTime = 0;
+
+  function paintAim() {
+    const spec = aimCatchable ? AIM_GRAB : AIM_IDLE;
+    aim.material.color.setHex(spec.color);
+    aim.material.opacity = spec.opacity;
+    aim.scale.setScalar(spec.scale);
+  }
+
+  function setAim(visible, catchable = false) {
+    const nextVisible = Boolean(visible);
+    const nextCatchable = Boolean(catchable);
+    if (nextVisible === aimVisible && nextCatchable === aimCatchable) return;
+    aimVisible = nextVisible;
+    aimCatchable = nextCatchable;
+    aim.visible = aimVisible;
+    paintAim();
+  }
+
   let clawOpen = 1;
   let tipY = 5.35;
 
@@ -469,11 +558,20 @@ export function createWorld(canvas) {
     tipY = y;
     const offset = WORLD.railY - y;
     claw.position.y = -offset - 0.24;
-    carry.position.y = claw.position.y;
     cable.scale.y = Math.max(0.001, offset - 0.3);
     cable.position.y = -(offset - 0.3) / 2 - 0.18;
   }
   setTip(tipY);
+
+  function setClawX(x) {
+    trolley.position.x = clamp(x, WORLD.bounds.minX, WORLD.bounds.maxX);
+    claw.position.x = 0;
+  }
+
+  function setClawZ(z) {
+    bridge.position.z = clamp(z, WORLD.bounds.minZ, WORLD.bounds.maxZ);
+    claw.position.z = 0;
+  }
 
   /* ---------- lighting ---------- */
 
@@ -483,8 +581,8 @@ export function createWorld(canvas) {
   const keyLight = new THREE.SpotLight(0xfff0d8, 82, 22, 0.95, 0.65, 1.6);
   keyLight.position.set(0, 9.2, 4.6);
   keyLight.target.position.set(0, 0, 0);
-  keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.castShadow = !LOW_QUALITY;
+  keyLight.shadow.mapSize.set(LOW_QUALITY ? 768 : 1024, LOW_QUALITY ? 768 : 1024);
   keyLight.shadow.bias = -0.0012;
   scene.add(keyLight, keyLight.target);
 
@@ -502,7 +600,7 @@ export function createWorld(canvas) {
 
   /* ---------- interaction helpers ---------- */
 
-  const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.3);
+  const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
 
@@ -512,7 +610,14 @@ export function createWorld(canvas) {
     pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
     const hit = new THREE.Vector3();
-    return raycaster.ray.intersectPlane(aimPlane, hit) ? hit.x : null;
+    if (!raycaster.ray.intersectPlane(aimPlane, hit)) return null;
+    return {
+      x: clamp(hit.x, WORLD.bounds.minX, WORLD.bounds.maxX),
+      z: clamp(hit.z, WORLD.bounds.minZ, WORLD.bounds.maxZ),
+      valueOf() {
+        return this.x;
+      },
+    };
   }
 
   /* ---------- resize + parallax ---------- */
@@ -526,12 +631,17 @@ export function createWorld(canvas) {
   function resize(width, height) {
     viewW = Math.max(1, width);
     viewH = Math.max(1, height);
+    renderer.setPixelRatio(pixelRatio(window.innerWidth || viewW));
     renderer.setSize(viewW, viewH, false);
-    camera.aspect = viewW / viewH;
-    const tan = Math.tan(THREE.MathUtils.degToRad(CAM_FOV) / 2);
+
+    const aspect = viewW / viewH;
+    camera.aspect = aspect;
+    const fitAspect = clamp(aspect, 0.5, 3);
+    camera.fov = aspect < 0.7 ? CAM_FOV * Math.min(1.45, Math.sqrt(0.7 / aspect)) : CAM_FOV;
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
     const vertical = (H * 0.54) / tan;
-    const horizontal = (W + 0.25) / (tan * camera.aspect);
-    const dist = Math.max(vertical, horizontal) + D + 1.4;
+    const horizontal = (W + 0.25) / (tan * fitAspect);
+    const dist = clamp(Math.max(vertical, horizontal) + D + 1.4, 13.6, 20.5);
     camera.position.z = dist;
     camera.position.y = H * 0.6;
     camera.lookAt(0, H * 0.46, 0);
@@ -544,8 +654,14 @@ export function createWorld(canvas) {
   }
 
   function kick(amount = 0.16) {
-    shake = amount;
+    shake = amount * (REDUCED_MOTION ? 0.5 : 1);
   }
+
+  let flapTarget = 0;
+  let flapVel = 0;
+  let flapRest = true;
+  let chutePulse = 0;
+  let lampTime = 0;
 
   function update(dt) {
     shake = Math.max(0, shake - dt * 0.55);
@@ -555,35 +671,91 @@ export function createWorld(canvas) {
     camera.position.y = H * 0.6 + -parallaxY * 0.28 + sy;
     camera.lookAt(parallaxX * 0.12, H * 0.46 - parallaxY * 0.12, 0);
 
-    flapPivot.rotation.x = THREE.MathUtils.lerp(flapPivot.rotation.x, flapTarget, 0.12);
-    flapTarget = THREE.MathUtils.lerp(flapTarget, 0, dt * 1.6);
-    trolleyLamp.material.color.setHex(Math.sin(performance.now() / 420) > 0 ? 0xffd08a : 0xc47a2a);
+    if (aimVisible) {
+      aimTime += dt;
+      const pulse = 0.5 + 0.5 * Math.sin(aimTime * 4.4);
+      const depth = clamp((5.35 - tipY) / (5.35 - 1.12), 0, 1);
+      const spec = aimCatchable ? AIM_GRAB : AIM_IDLE;
+      aim.material.opacity = spec.opacity * (0.64 + depth * 0.36) * (0.76 + pulse * 0.24);
+      aim.scale.setScalar(spec.scale * (0.975 + pulse * 0.05));
+    }
+
+    carry.position.y = claw.position.y + (carried ? heldOffset.y - carried.position.y : 0);
+
+    lampTime += dt;
+    if (lampTime >= 0.13) {
+      lampTime = 0;
+      trolleyLamp.material.color.setHex(aimCatchable ? 0xffd08a : Math.sin(performance.now() / 420) > 0 ? 0xffd08a : 0xc47a2a);
+    }
+
+    if (!flapRest) {
+      flapTarget = THREE.MathUtils.lerp(flapTarget, 0, Math.min(1, dt * 2.2));
+      flapVel += (flapTarget - flapPivot.rotation.x) * 68 * dt;
+      flapVel *= Math.pow(0.08, dt);
+      flapPivot.rotation.x = clamp(flapPivot.rotation.x + flapVel * dt, -2.5, 0.45);
+      if (Math.abs(flapVel) < 0.012 && Math.abs(flapTarget) < 0.02) {
+        flapPivot.rotation.x = 0;
+        flapVel = 0;
+        flapTarget = 0;
+        flapRest = true;
+      }
+    }
+
+    if (chutePulse > 0) {
+      chutePulse = Math.max(0, chutePulse - dt * 1.9);
+      chuteGlow.intensity = 5 + chutePulse * 11;
+    }
 
     renderer.render(scene, camera);
   }
 
-  let flapTarget = 0;
   function popFlap() {
-    flapTarget = -2.0;
+    flapTarget = -2.2;
+    flapVel = -7.5;
+    flapRest = false;
+    chutePulse = 1;
+    chuteGlow.intensity = 16;
+  }
+
+  const heldOffset = new THREE.Vector3(0, -0.82, 0.04);
+  let carried = null;
+
+  function setDollShadow(object, visible) {
+    const shadow = object.userData.shadow;
+    if (shadow) {
+      shadow.visible = visible;
+      return;
+    }
+    object.traverse((node) => {
+      if (node.userData.dollShadow) node.visible = visible;
+    });
   }
 
   function attach(object) {
+    carried = object;
     carry.add(object);
+    object.position.copy(heldOffset);
+    object.rotation.set(0.06, 0, 0.04);
+    setDollShadow(object, false);
+    kick(0.1);
   }
+
   function detach(object) {
     carry.remove(object);
+    if (carried === object) carried = null;
+    setDollShadow(object, true);
   }
 
   const machine = {
     claw,
     scene,
     root: cabinet,
-    setClawX(x) {
-      trolley.position.x = x;
-      claw.position.x = 0;
-    },
+    heldOffset,
+    setClawX,
+    setClawZ,
     setTip,
     setClawOpen,
+    setAim,
     get tipY() {
       return tipY;
     },
