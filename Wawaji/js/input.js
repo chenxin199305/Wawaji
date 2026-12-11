@@ -1,35 +1,45 @@
 import { audio } from "./audio.js";
 
 export function bindControls(game) {
-  const { btnLeft, btnRight, btnDrop, btnCoin, btnMute, btnReset, btnAgain, glass } = game.refs;
-  const heldDirs = new Set();
+  const { btnLeft, btnRight, btnDrop, btnCoin, btnMute, btnReset, btnAgain, glass, btnForward, btnBack } = game.refs;
+  const held = { x: new Set(), z: new Set() };
   let dragging = false;
 
-  const startMove = (dir) => {
+  const startMove = (axis, dir) => {
     audio.unlock();
-    if (heldDirs.has(dir)) return;
-    heldDirs.add(dir);
-    game.startMove(dir);
+    held[axis].add(dir);
+    game.startMove(axis, dir);
   };
 
-  const endMove = (dir) => {
-    heldDirs.delete(dir);
-    game.endMove(dir);
+  const endMove = (axis, dir) => {
+    held[axis].delete(dir);
+    const remaining = [...held[axis]];
+    if (remaining.length) game.startMove(axis, remaining[remaining.length - 1]);
+    else game.endMove(axis, dir);
   };
 
-  const bindHold = (button, dir) => {
+  const releaseAll = () => {
+    held.x.clear();
+    held.z.clear();
+    game.clearMoves();
+  };
+
+  const bindHold = (button, axis, dir) => {
+    if (!button) return;
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       button.setPointerCapture?.(event.pointerId);
-      startMove(dir);
+      startMove(axis, dir);
     });
-    button.addEventListener("pointerup", () => endMove(dir));
-    button.addEventListener("pointercancel", () => endMove(dir));
-    button.addEventListener("lostpointercapture", () => endMove(dir));
+    button.addEventListener("pointerup", () => endMove(axis, dir));
+    button.addEventListener("pointercancel", () => endMove(axis, dir));
+    button.addEventListener("lostpointercapture", () => endMove(axis, dir));
   };
 
-  bindHold(btnLeft, -1);
-  bindHold(btnRight, 1);
+  bindHold(btnLeft, "x", -1);
+  bindHold(btnRight, "x", 1);
+  bindHold(btnForward, "z", -1);
+  bindHold(btnBack, "z", 1);
 
   btnDrop.addEventListener("click", (event) => {
     audio.unlock();
@@ -88,33 +98,58 @@ export function bindControls(game) {
     const key = event.key;
     if (key === "ArrowLeft" || key === "a" || key === "A") {
       event.preventDefault();
-      startMove(-1);
+      startMove("x", -1);
     } else if (key === "ArrowRight" || key === "d" || key === "D") {
       event.preventDefault();
-      startMove(1);
+      startMove("x", 1);
+    } else if (key === "ArrowUp" || key === "w" || key === "W") {
+      event.preventDefault();
+      startMove("z", -1);
+    } else if (key === "ArrowDown" || key === "s" || key === "S") {
+      event.preventDefault();
+      startMove("z", 1);
     } else if (key === " " || key === "Spacebar" || key === "Enter") {
       const focused = document.activeElement;
-      if (focused && focused.tagName === "BUTTON") return;
+      const buttonFocused = focused && focused.tagName === "BUTTON";
+      if (game.state === "result") {
+        event.preventDefault();
+        if (event.repeat) return;
+        audio.unlock();
+        if (game.credits > 0) game.playAgain();
+        else game.insertCoin();
+        return;
+      }
+      if (buttonFocused) return;
       event.preventDefault();
       if (event.repeat) return;
       audio.unlock();
-      if (game.state === "result") game.playAgain();
+      if (game.state === "idle") game.insertCoin();
       else game.drop();
     } else if (key === "m" || key === "M") {
+      if (event.repeat) return;
       game.toggleMute();
     } else if (key === "r" || key === "R") {
+      if (event.repeat) return;
       game.reset();
     }
   });
 
   window.addEventListener("keyup", (event) => {
     const key = event.key;
-    if (key === "ArrowLeft" || key === "a" || key === "A") endMove(-1);
-    if (key === "ArrowRight" || key === "d" || key === "D") endMove(1);
+    if (key === "ArrowLeft" || key === "a" || key === "A") endMove("x", -1);
+    if (key === "ArrowRight" || key === "d" || key === "D") endMove("x", 1);
+    if (key === "ArrowUp" || key === "w" || key === "W") endMove("z", -1);
+    if (key === "ArrowDown" || key === "s" || key === "S") endMove("z", 1);
   });
 
-  window.addEventListener("blur", () => {
-    for (const dir of [...heldDirs]) endMove(dir);
+  window.addEventListener("blur", releaseAll);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      releaseAll();
+      game.setPaused(true);
+    } else {
+      game.setPaused(false);
+    }
   });
 
   window.addEventListener("pointerdown", () => audio.unlock(), { once: true });
