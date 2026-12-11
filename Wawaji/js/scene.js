@@ -47,18 +47,24 @@ function glowTexture(inner = "rgba(255,255,255,1)", outer = "rgba(255,255,255,0)
 
 function aimTexture() {
   return canvasTexture(128, 128, (ctx, w, h) => {
-    const grad = ctx.createRadialGradient(w / 2, h / 2, w * 0.16, w / 2, h / 2, w / 2);
-    grad.addColorStop(0, "rgba(255,255,255,.06)");
-    grad.addColorStop(0.55, "rgba(255,255,255,.1)");
-    grad.addColorStop(0.72, "rgba(255,255,255,.5)");
-    grad.addColorStop(0.83, "rgba(255,255,255,.95)");
-    grad.addColorStop(0.93, "rgba(255,255,255,.32)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
+    const cx = w / 2;
+    const cy = h / 2;
+    const grad = ctx.createRadialGradient(cx, cy, w * 0.08, cx, cy, w / 2);
+    grad.addColorStop(0, "rgba(255,255,255,.1)");
+    grad.addColorStop(0.34, "rgba(255,255,255,.07)");
+    grad.addColorStop(0.43, "rgba(255,255,255,.55)");
+    grad.addColorStop(0.47, "rgba(255,255,255,.16)");
+    grad.addColorStop(0.6, "rgba(255,255,255,.2)");
+    grad.addColorStop(0.72, "rgba(255,255,255,.92)");
+    grad.addColorStop(0.8, "rgba(255,255,255,1)");
+    grad.addColorStop(0.85, "rgba(16,22,38,.9)");
+    grad.addColorStop(0.9, "rgba(16,22,38,.35)");
+    grad.addColorStop(1, "rgba(16,22,38,0)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "rgba(255,255,255,.8)";
+    ctx.fillStyle = "rgba(255,255,255,.95)";
     ctx.beginPath();
-    ctx.arc(w / 2, h / 2, 3.5, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
     ctx.fill();
   });
 }
@@ -519,11 +525,18 @@ export function createWorld(canvas) {
   aim.name = "aim-decal";
   trolley.add(aim);
 
-  const AIM_IDLE = { color: 0xffd0e2, opacity: 0.34, scale: 1 };
-  const AIM_GRAB = { color: 0xffc94f, opacity: 0.66, scale: 1.03 };
+  const AIM_IDLE = { color: 0xbfe4ff, opacity: 0.56, scale: 1 };
+  const AIM_GRAB = { color: 0xffc94f, opacity: 0.78, scale: 1.03 };
+  const aimMaxX = Math.max(0, W - WORLD.grab.reach - 0.06);
   let aimVisible = false;
   let aimCatchable = false;
   let aimTime = 0;
+
+  function placeAim() {
+    const worldX = clamp(trolley.position.x, -aimMaxX, aimMaxX);
+    aim.position.x = worldX - trolley.position.x;
+  }
+  placeAim();
 
   function paintAim() {
     const spec = aimCatchable ? AIM_GRAB : AIM_IDLE;
@@ -539,6 +552,7 @@ export function createWorld(canvas) {
     aimVisible = nextVisible;
     aimCatchable = nextCatchable;
     aim.visible = aimVisible;
+    placeAim();
     paintAim();
   }
 
@@ -673,10 +687,11 @@ export function createWorld(canvas) {
 
     if (aimVisible) {
       aimTime += dt;
+      placeAim();
       const pulse = 0.5 + 0.5 * Math.sin(aimTime * 4.4);
       const depth = clamp((5.35 - tipY) / (5.35 - 1.12), 0, 1);
       const spec = aimCatchable ? AIM_GRAB : AIM_IDLE;
-      aim.material.opacity = spec.opacity * (0.64 + depth * 0.36) * (0.76 + pulse * 0.24);
+      aim.material.opacity = spec.opacity * (0.84 + depth * 0.16) * (0.76 + pulse * 0.24);
       aim.scale.setScalar(spec.scale * (0.975 + pulse * 0.05));
     }
 
