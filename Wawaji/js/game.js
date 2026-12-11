@@ -330,7 +330,7 @@ export class Game {
     } else if (this.moveX === dir) {
       this.moveX = 0;
     }
-    if (!this.moveX && !this.moveZ) audio.motorStop();
+    if (!this.moveX && !this.moveZ && this.state === "ready") audio.motorStop();
   }
 
   clearMoves() {
@@ -344,7 +344,7 @@ export class Game {
     const aim = this.machine.aimAt(clientX, clientY);
     if (aim == null) return;
     const aimX = typeof aim === "number" ? aim : aim.x;
-    const aimZ = typeof aim === "number" ? this.z : aim.z;
+    const aimZ = typeof aim === "number" ? this.z : (aim.z ?? this.z);
     this.x = clamp(aimX, MIN_X, MAX_X);
     this.z = clamp(aimZ, MIN_Z, MAX_Z);
     this.machine.setClawX(this.x);
@@ -576,9 +576,26 @@ export class Game {
   }
 
   stopHolding() {
-    if (this.held) this.machine.detach(this.held.model);
+    if (this.held) {
+      const doll = this.held;
+      this.held = null;
+      doll.model.getWorldPosition(tmpVec);
+      this.machine.detach(doll.model);
+      this.machine.root.add(doll.model);
+      doll.model.position.copy(tmpVec);
+      doll.state = "falling";
+      doll.x = clamp(tmpVec.x, PILE.minX, PILE.maxX);
+      doll.z = clamp(tmpVec.z, PILE.minZ, PILE.maxZ);
+      doll.y = Math.max(0.6, tmpVec.y);
+      doll.vx = 0;
+      doll.vy = -0.2;
+      doll.vz = 0;
+      doll.rot = rand(-Math.PI, Math.PI);
+      doll.spin = rand(-2, 2);
+      doll.tilt = 0;
+      this.setScared(doll, true, 500);
+    }
     this.machine.setClawOpen(1);
-    this.held = null;
   }
 
   endResult() {
@@ -1013,7 +1030,6 @@ export class Game {
     }
 
     this.machine.setTip(this.tipY);
-    if (this.held) this.holdDoll(dt);
     this.updateDolls(dt);
     if (this.state === "ready") this.updateNear();
     this.updateAim();
