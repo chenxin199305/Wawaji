@@ -20,8 +20,8 @@
   --chrome-3: #8c8199;
   --led: #ffbc5c;
   --focus: #ffd166;
-  --shell-w: min(92vw, 500px, calc((100dvh - 555px) / 1.1));
-  --hud-w: var(--shell-w);
+  --shell-w: min(calc(100vw - 8px), calc(100dvh - clamp(320px, 100dvh - 170px, 374px)), 500px);
+  --hud-w: min(calc(100vw - 8px), max(var(--shell-w), 250px), 420px);
   color-scheme: dark;
   font-family: "Segoe UI", "Avenir Next", system-ui, -apple-system, sans-serif;
   color: var(--cream);
@@ -108,6 +108,7 @@ button {
   position: relative;
   z-index: 3;
   width: var(--hud-w);
+  container-type: inline-size;
   margin: 14px auto 4px;
   display: flex;
   align-items: center;
@@ -120,6 +121,11 @@ button {
 }
 
 .hud-brand { display: flex; flex-direction: column; gap: 1px; margin-right: auto; }
+
+@container (max-width: 360px) {
+  .hud-brand { display: none; }
+  .stats { margin: 0 auto; }
+}
 
 .hud-logo {
   font-family: Georgia, "Times New Roman", serif;
@@ -173,8 +179,8 @@ button {
 .hud-actions { display: flex; gap: 6px; margin-left: auto; }
 
 .icon-btn {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   padding: 0;
@@ -361,7 +367,7 @@ button {
 .glass {
   position: relative;
   width: 100%;
-  aspect-ratio: 10 / 11;
+  aspect-ratio: 10 / 10;
   overflow: hidden;
   border-radius: 12px 12px 8px 8px;
   border: 3px solid #6c2444;
@@ -459,9 +465,10 @@ button {
   font-size: clamp(9px, 2.3cqw, 11px);
   font-weight: 700;
   line-height: 1.25;
-  letter-spacing: .1em;
+  letter-spacing: .08em;
   text-align: center;
-  white-space: nowrap;
+  text-wrap: balance;
+  overflow-wrap: break-word;
   color: var(--led);
   text-shadow: 0 0 8px rgba(255, 176, 78, .65);
   box-shadow: 0 2px 5px rgba(0, 0, 0, .5), inset 0 0 6px rgba(0, 0, 0, .8);
@@ -526,7 +533,7 @@ button {
 .play-again {
   position: relative;
   width: 100%;
-  min-height: 44px;
+  min-height: 45px;
   padding: 9px 12px;
   border-radius: 10px;
   border: 2px solid #a31f4d;
@@ -609,6 +616,7 @@ button {
 .deck-btn {
   width: clamp(44px, 12cqw, 54px);
   height: clamp(44px, 10.4cqw, 48px);
+  flex: none;
   display: grid;
   place-items: center;
   border-radius: 11px;
@@ -645,6 +653,7 @@ button {
 
 .drop-btn {
   position: relative;
+  flex: none;
   width: clamp(60px, 16cqw, 74px);
   aspect-ratio: 1;
   border-radius: 50%;
@@ -935,18 +944,16 @@ button {
 
 /* ---------- responsive ---------- */
 
+/* one monotonic height budget: the shell only ever grows with viewport height */
 @media (max-width: 640px) {
   .stage { padding: 6px 8px 14px; }
 }
 
 @media (max-width: 430px) {
-  :root { --shell-w: min(calc(100vw - 8px), calc((100dvh - 470px) / 1.1)); }
-
-  .hud { width: var(--hud-w); gap: 6px; margin: 8px auto 2px; padding: 6px 8px 6px 10px; }
+  .hud { gap: 6px; margin: 8px auto 2px; padding: 6px 8px 6px 10px; }
   .hud-tag { display: none; }
   .stat { min-width: 44px; padding: 3px 6px 2px; }
   .stat dd { font-size: 15px; }
-  .icon-btn { width: 44px; height: 44px; }
 
   .stage { padding: 4px 6px 10px; }
   .deck { padding: 7px 8px 8px; }
@@ -960,36 +967,33 @@ button {
   .result-card { width: min(92%, 270px); }
 }
 
-@media (max-width: 380px) {
-  .hud-brand { display: none; }
-}
-
 @media (max-width: 350px) {
   .marquee::before, .marquee::after { display: none; }
   .status { padding-left: 6px; padding-right: 6px; }
 }
 
-/* laptops and short desktops: the marquee goes before the cabinet shrinks further */
-@media (max-height: 820px) {
-  :root { --shell-w: min(calc(100vw - 12px), calc((100dvh - 455px) / 1.1), 500px); }
-
+/* the marquee only appears when the viewport is tall enough to carry it */
+@media (max-height: 999px) {
   .marquee { display: none; }
-  .hud-brand { display: none; }
-  .stats { margin: 0 auto; }
 }
 
-/* short portrait phones: drop the hint, compact the chrome */
-@media (max-height: 640px) {
-  :root { --shell-w: min(calc(100vw - 8px), calc(100dvh - 310px)); }
-
-  .marquee { display: none; }
+/* short lenses: drop the hint and compact the chrome */
+@media (max-height: 820px) {
   .hint { display: none; }
-  .hud { margin-top: 6px; }
+}
+
+@media (max-height: 700px) {
+  .hud { margin-top: 6px; gap: 4px; padding: 4px 6px 4px 8px; }
+  .hud-tag { display: none; }
+  .stats { gap: 3px; }
+  .stat { min-width: 42px; padding: 2px 3px; }
+  .stat dt { letter-spacing: .02em; }
+  .hud-actions { gap: 4px; }
   .stage { padding: 3px 6px 8px; }
-  .glass { aspect-ratio: 10 / 10; }
   .cabinet { padding-top: 7px; }
-  .deck { margin-top: 6px; padding: 6px 8px 7px; }
-  .deck-buttons, .deck-depth { gap: 6px; padding: 0 2px; }
+  .deck { margin-top: 5px; padding: 5px 3px 6px; }
+  .deck-buttons { gap: 4px; padding: 0; }
+  .deck-depth { gap: 6px; margin-top: 5px; padding: 0; }
   .coin-slot { margin-top: 4px; padding: 3px 8px; }
   .coin-slot-mouth { height: 20px; }
 
@@ -1008,13 +1012,56 @@ button {
   .cabinet-feet { height: 8px; }
   .cabinet-feet span { height: 8px; }
 
-  .result { padding: 6px; }
-  .result-card { width: min(94%, 260px); padding: 8px 10px 9px; }
-  .result-art { display: none; }
-  .result-title { margin: 0 0 2px; font-size: 19px; }
-  .result-line { margin-bottom: 7px; font-size: 10px; }
-  .play-again { padding: 7px 10px; font-size: 11px; }
-  .result-coin-note { font-size: 10px; margin-top: 6px; }
+  .result { padding: 5px; }
+  .result-card { width: min(94%, 260px); padding: 6px 9px 7px; }
+  .result-art, .result-line { display: none; }
+  .result-title { margin: 0 0 1px; font-size: 18px; }
+  .play-again { padding: 6px 9px; font-size: 10px; }
+  .result-coin-note { font-size: 9.5px; line-height: 1.3; margin-top: 5px; }
+}
+
+/* very short lenses: keep the deck at 44px and the result card inside the glass */
+@media (max-height: 560px) {
+  .hud { padding: 4px 6px; }
+  .stat { padding: 2px 2px; }
+  .stage { padding: 2px 4px 6px; }
+  .cabinet { padding: 6px 5px 0; }
+  .deck { margin-top: 4px; padding: 4px 3px 5px; }
+  .drop-btn { width: 44px; }
+  .coin-slot { margin-top: 3px; padding: 2px 6px; }
+  .coin-slot-mouth { width: 26px; height: 18px; }
+  .coin-slot-text strong { font-size: 9px; letter-spacing: .1em; }
+  .coin-slot-text small { font-size: 7.5px; letter-spacing: .04em; }
+  .shelf-label { display: none; }
+  .prize-shelf { margin-top: 4px; padding: 3px 6px 4px; }
+
+  .result { padding: 3px; }
+  .result-card { width: min(96%, 240px); padding: 4px 6px 5px; }
+  .result-title { margin: 0 0 1px; font-size: 16px; }
+  .play-again { padding: 4px 6px; font-size: 9.5px; }
+  .result-coin-note { margin-top: 3px; font-size: 8.5px; line-height: 1.25; }
+}
+
+/* wide screens get the whole control deck on one row and a wider cabinet */
+@media (min-width: 620px) and (min-height: 780px) {
+  :root { --shell-w: min(92vw, 500px, calc(100dvh - 315px)); }
+
+  .deck {
+    display: grid;
+    grid-template-columns: 44px 56px minmax(56px, 64px) 56px 44px;
+    grid-template-areas: "left back drop forward right";
+    align-items: center;
+    gap: 8px;
+  }
+  .deck-buttons, .deck-depth { display: contents; }
+  #btn-left { grid-area: left; }
+  #btn-back { grid-area: back; }
+  #btn-drop { grid-area: drop; justify-self: center; }
+  #btn-forward { grid-area: forward; }
+  #btn-right { grid-area: right; }
+  .depth-btn { padding: 0 2px; font-size: 9px; letter-spacing: .04em; }
+  .drop-btn { width: 64px; }
+  .coin-slot { grid-column: 1 / -1; }
 }
 
 /* landscape phones: HUD becomes a side panel so the cabinet fits the height */
@@ -1035,7 +1082,7 @@ button {
   .hud-tag { display: none; }
   .stats { justify-content: center; gap: 4px; }
   .stat { flex: 1; min-width: 0; padding: 3px 2px 2px; }
-  .stat dt { font-size: 8px; letter-spacing: .08em; }
+  .stat dt { font-size: 9px; letter-spacing: .08em; }
   .stat dd { font-size: 15px; }
   .hud-actions { justify-content: center; gap: 8px; margin: 0; }
   .icon-btn { width: 44px; height: 44px; }
@@ -1059,7 +1106,7 @@ button {
   .coin-slot-text small { font-size: 8px; }
 
   .prize-shelf { margin-top: 4px; padding: 2px 6px 4px; }
-  .shelf-label { margin-bottom: 1px; font-size: 7px; letter-spacing: .2em; }
+  .shelf-label { margin-bottom: 1px; font-size: 8px; letter-spacing: .18em; }
   .shelf-slots {
     display: flex;
     gap: 2px;
@@ -1079,7 +1126,7 @@ button {
   .result-card { width: min(96%, 250px); padding: 6px 9px 7px; }
   .result-art { display: none; }
   .result-title { margin: 0 0 1px; font-size: 17px; }
-  .result-line { margin-bottom: 6px; font-size: 10px; }
+  .result-line { display: none; }
   .play-again { padding: 6px 8px; font-size: 10px; }
   .result-coin-note { margin-top: 5px; font-size: 10px; }
 }
@@ -1092,7 +1139,6 @@ button {
   .prize-shelf { display: none; }
   .glass { aspect-ratio: 10 / 9; }
   .deck { padding: 4px 2px 5px; }
-  .deck-btn { width: 38px; }
   .drop-btn { width: 44px; }
 }
 

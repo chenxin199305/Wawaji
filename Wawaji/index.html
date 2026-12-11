@@ -74,13 +74,13 @@
 
           <p class="status" id="status" role="status">INSERT COIN TO PLAY</p>
 
-          <div class="result" id="result" role="alertdialog" aria-labelledby="result-title" aria-describedby="result-line result-coin-note" hidden>
+          <div class="result" id="result" role="alertdialog" aria-labelledby="result-title" aria-describedby="result-line" hidden>
             <div class="result-card">
               <div class="result-art" id="result-art" aria-hidden="true"></div>
               <h2 class="result-title" id="result-title">YOU WIN!</h2>
               <p class="result-line" id="result-line"></p>
               <button class="play-again" id="btn-again" type="button" aria-describedby="result-coin-note">PLAY AGAIN <span class="play-again-coin" aria-hidden="true"></span></button>
-              <p class="result-coin-note">Out of credits — press <strong>INSERT COIN</strong> below to keep playing.</p>
+              <p class="result-coin-note" id="result-coin-note">One credit per play. At zero, press <strong>INSERT COIN</strong> below.</p>
             </div>
           </div>
         </div>
