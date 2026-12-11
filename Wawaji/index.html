@@ -66,20 +66,21 @@
       </div>
 
       <div class="machine">
-        <div class="glass" id="glass">
+        <div class="glass" id="glass" tabindex="0" role="group" aria-label="Claw machine play field" aria-describedby="controls-hint">
           <canvas class="scene" id="scene" aria-hidden="true"></canvas>
           <div class="glass-shine" aria-hidden="true"></div>
           <div class="glass-vignette" aria-hidden="true"></div>
-          <span class="grip-readout" id="grip-readout" aria-hidden="true"></span>
+          <span class="grip-readout" id="grip-readout" aria-live="polite"></span>
 
-          <p class="status" id="status">INSERT COIN TO PLAY</p>
+          <p class="status" id="status" role="status">INSERT COIN TO PLAY</p>
 
-          <div class="result" id="result" hidden>
+          <div class="result" id="result" role="alertdialog" aria-labelledby="result-title" aria-describedby="result-line result-coin-note" hidden>
             <div class="result-card">
               <div class="result-art" id="result-art" aria-hidden="true"></div>
               <h2 class="result-title" id="result-title">YOU WIN!</h2>
               <p class="result-line" id="result-line"></p>
-              <button class="play-again" id="btn-again" type="button">PLAY AGAIN <span class="play-again-coin" aria-hidden="true"></span></button>
+              <button class="play-again" id="btn-again" type="button" aria-describedby="result-coin-note">PLAY AGAIN <span class="play-again-coin" aria-hidden="true"></span></button>
+              <p class="result-coin-note">Out of credits — press <strong>INSERT COIN</strong> below to keep playing.</p>
             </div>
           </div>
         </div>
@@ -95,6 +96,16 @@
             </button>
             <button class="deck-btn move-btn" id="btn-right" type="button" aria-label="Move claw right" disabled>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+          <div class="deck-depth">
+            <button class="deck-btn depth-btn" id="btn-back" type="button" aria-label="Move claw back" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+              <span>BACK</span>
+            </button>
+            <button class="deck-btn depth-btn" id="btn-forward" type="button" aria-label="Move claw forward" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+              <span>FWD</span>
             </button>
           </div>
           <button class="coin-slot" id="btn-coin" type="button" aria-label="Insert a coin">
@@ -114,8 +125,16 @@
         <div class="cabinet-feet" aria-hidden="true"><span></span><span></span></div>
       </div>
     </section>
-    <p class="hint"><kbd>←</kbd><kbd>→</kbd> move <span class="dot">·</span> <kbd>space</kbd> drop <span class="dot">·</span> drag the glass to aim <span class="dot">·</span> or use the buttons</p>
+    <p class="hint" id="controls-hint">
+      <span class="hint-keys"><kbd>←</kbd><kbd>→</kbd> move <span class="dot">·</span> <kbd>↑</kbd><kbd>↓</kbd> forward/back <span class="dot">·</span> <kbd>space</kbd> drop <span class="dot">·</span> drag the glass to aim</span>
+      <span class="hint-touch">tap or drag the glass to aim <span class="dot">·</span></span>
+      <span>or use the controls below</span>
+    </p>
   </main>
+
+  <noscript>
+    <p class="noscript">Wawaji needs JavaScript to run. Enable it, then insert a coin, move the claw with <kbd>←</kbd>/<kbd>→</kbd>, and press <kbd>space</kbd> to drop.</p>
+  </noscript>
 
   <div class="sr-only" id="live" aria-live="polite"></div>
 </body>
