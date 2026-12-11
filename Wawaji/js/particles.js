@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { clamp, rand } from "./util.js";
+import { rand } from "./util.js";
 
-const MAX = 150;
+const MAX = 100;
 
 const PALETTES = {
   confetti: ["#ff6b9d", "#ffd166", "#8fd0ff", "#a8e6c4", "#ffb4c8", "#ffffff"],
@@ -29,33 +29,36 @@ export class Particles {
     this.items = [];
     this.glow = softTexture();
     this.confettiGeo = new THREE.PlaneGeometry(1, 0.55);
+    this.materials = new Map();
+    this.coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  }
+
+  material(kind, color) {
+    const key = `${kind}:${color}`;
+    const cached = this.materials.get(key);
+    if (cached) return cached;
+    const material =
+      kind === "confetti"
+        ? new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+        : new THREE.SpriteMaterial({
+            map: this.glow,
+            color,
+            transparent: true,
+            depthWrite: false,
+            opacity: kind === "dust" ? 0.7 : 1,
+            blending: kind === "dust" ? THREE.NormalBlending : THREE.AdditiveBlending,
+          });
+    this.materials.set(key, material);
+    return material;
   }
 
   create(kind, color) {
-    if (kind === "confetti") {
-      const mesh = new THREE.Mesh(
-        this.confettiGeo,
-        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
-      );
-      return mesh;
-    }
-    const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: this.glow,
-        color,
-        transparent: true,
-        depthWrite: false,
-        blending: kind === "dust" ? THREE.NormalBlending : THREE.AdditiveBlending,
-      })
-    );
-    if (kind === "dust") {
-      sprite.material.blending = THREE.NormalBlending;
-      sprite.material.opacity = 0.7;
-    }
-    return sprite;
+    if (kind === "confetti") return new THREE.Mesh(this.confettiGeo, this.material(kind, color));
+    return new THREE.Sprite(this.material(kind, color));
   }
 
   spawn(position, kind = "spark", count = 10, spread = 1) {
+    if (this.coarse) count = Math.ceil(count * 0.55);
     const colors = PALETTES[kind] || PALETTES.spark;
     for (let i = 0; i < count && this.items.length < MAX; i++) {
       const color = colors[(Math.random() * colors.length) | 0];
@@ -90,7 +93,6 @@ export class Particles {
       p.life -= p.decay * dt;
       if (p.life <= 0) {
         this.scene.remove(p.mesh);
-        p.mesh.material.dispose();
         this.items.splice(i, 1);
         continue;
       }
@@ -106,7 +108,6 @@ export class Particles {
         p.mesh.scale.setScalar(p.size * (0.55 + p.life * 0.45));
       } else {
         p.mesh.scale.setScalar(p.size * (0.6 + p.life * 0.8));
-        p.mesh.material.opacity = clamp(p.life, 0, 1) * (p.kind === "dust" ? 0.6 : 1);
       }
       if (p.mesh.position.y < 0.03) {
         p.mesh.position.y = 0.03;
@@ -118,10 +119,7 @@ export class Particles {
   }
 
   clear() {
-    for (const p of this.items) {
-      this.scene.remove(p.mesh);
-      p.mesh.material.dispose();
-    }
+    for (const p of this.items) this.scene.remove(p.mesh);
     this.items.length = 0;
   }
 }

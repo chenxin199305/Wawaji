@@ -23,6 +23,8 @@ const refs = {
   attempts: $("stat-attempts"),
   btnLeft: $("btn-left"),
   btnRight: $("btn-right"),
+  btnForward: $("btn-forward"),
+  btnBack: $("btn-back"),
   btnDrop: $("btn-drop"),
   btnCoin: $("btn-coin"),
   btnAgain: $("btn-again"),
@@ -56,13 +58,58 @@ if (machine) {
   window.addEventListener("resize", resize);
   resize();
 
+  let contextLost = false;
+  let fallback = null;
+
+  function showContextFallback() {
+    if (fallback) return;
+    fallback = document.createElement("div");
+    fallback.className = "webgl-fallback";
+    const inner = document.createElement("div");
+    const text = document.createElement("p");
+    text.textContent = "The 3D view stalled. Reload to jump back in.";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "play-again";
+    button.textContent = "RELOAD";
+    button.addEventListener("click", () => window.location.reload());
+    inner.append(text, button);
+    fallback.appendChild(inner);
+    refs.glass.appendChild(fallback);
+  }
+
+  function hideContextFallback() {
+    fallback?.remove();
+    fallback = null;
+  }
+
+  refs.scene.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    contextLost = true;
+    showContextFallback();
+  });
+
+  refs.scene.addEventListener("webglcontextrestored", () => {
+    contextLost = false;
+    hideContextFallback();
+    last = performance.now();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    last = performance.now();
+  });
+
   let last = performance.now();
   function frame(now) {
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-    last = now;
-    game.update(dt);
-    particles.update(dt);
-    machine.update(dt);
+    if (!contextLost && !document.hidden) {
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+      last = now;
+      game.update(dt);
+      particles.update(dt);
+      machine.update(dt);
+    } else {
+      last = now;
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

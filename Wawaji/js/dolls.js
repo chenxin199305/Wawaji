@@ -66,6 +66,18 @@ const G = {
   cone: new THREE.ConeGeometry(1, 1, 12),
   cylinder: new THREE.CylinderGeometry(1, 1, 1, 12),
   torusArc: new THREE.TorusGeometry(1, 0.22, 6, 12, Math.PI),
+  catTail: new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.25, 0.15, -0.22),
+      new THREE.Vector3(0.55, 0.3, -0.32),
+      new THREE.Vector3(0.5, 0.68, -0.25),
+      new THREE.Vector3(0.3, 0.78, -0.15),
+    ]),
+    16,
+    0.055,
+    6,
+    false
+  ),
 };
 
 const materialCache = new Map();
@@ -152,6 +164,7 @@ function shadowSprite() {
   const mesh = new THREE.Mesh(shadowGeo, shadowMat);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = 0.012;
+  mesh.userData.dollShadow = true;
   return mesh;
 }
 
@@ -189,13 +202,7 @@ function earsCat(group, p) {
     inner.rotation.z = -side * 0.3;
     group.add(inner);
   }
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.25, 0.15, -0.22),
-    new THREE.Vector3(0.55, 0.3, -0.32),
-    new THREE.Vector3(0.5, 0.68, -0.25),
-    new THREE.Vector3(0.3, 0.78, -0.15),
-  ]);
-  group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.055, 6, false), plush(p.fur)));
+  group.add(new THREE.Mesh(G.catTail, plush(p.fur)));
 }
 
 function eyesFrog(group, p) {
@@ -316,8 +323,11 @@ export function createDollModel(id) {
   const group = new THREE.Group();
   group.userData.type = type.id;
 
-  group.add(shadowSprite());
-  blob(group, plush(p.fur), 0.38, 1, 1.12, 0.88, 0, 0.43, 0);
+  const shadow = shadowSprite();
+  group.userData.shadow = shadow;
+  group.add(shadow);
+  const body = blob(group, plush(p.fur), 0.38, 1, 1.12, 0.88, 0, 0.43, 0);
+  body.castShadow = true;
   blob(group, plush(p.fur2), 0.3, 1, 0.9, 0.4, 0, 0.36, 0.24);
   foot(group, plush(p.fur), -0.17);
   foot(group, plush(p.fur), 0.17);
