@@ -1,18 +1,20 @@
 # Wawaji
 
-A browser claw machine game. Sooji! No dependencies, no build step — just HTML, CSS, and JavaScript.
+A browser claw machine game in 3D. Sooji! Built with Three.js, no build step — HTML, CSS, and JavaScript.
 
 ## Game overview
 
-Step up to an arcade cabinet, insert a coin, and try your luck at the claw. Move the claw along the gantry, line it up over a plush doll, and drop it. A clean grab carries the doll to the chute and onto your prize shelf; a loose grip lets it slip back into the pile. Every miss costs a credit, so pick your target carefully.
+Step up to an arcade cabinet, insert a coin, and try your luck at the claw. Slide the claw along the gantry, line it up over a plush doll, and drop it. A clean grab carries the doll to the chute and onto your prize shelf; a loose grip lets it slip back into the pile. Every miss costs a credit, so pick your target carefully.
 
-The game includes synthesized sound effects, screen shake, particles, a prize counter, and a mute toggle that remembers your choice across visits.
+The game renders a lit cabinet interior in real time: neon sign, plush dolls built from primitives, a swinging claw, confetti, synthesized sound effects, a prize counter, and a mute toggle that remembers your choice across visits.
 
 ## Controls
 
-- **Arrow Left / Arrow Right** — move the claw along the gantry
-- **Space** — drop the claw
+- **Arrow Left / Arrow Right** (or **A / D**) — move the claw along the gantry
+- **Space** or **Enter** — drop the claw
+- **Drag on the glass** — aim the claw directly, works with mouse and touch
 - **On-screen buttons** — tap or click the arcade controls (works on touch devices)
+- **M** — mute, **R** — reset
 
 ## Play the live site
 
@@ -32,14 +34,12 @@ python3 -m http.server 8000
 ## Repository layout
 
 ```text
-Wawaji/                    the game (index.html, styles.css, js/, assets/)
+Wawaji/                    the game (index.html, styles.css, js/, vendor/)
 .github/workflows/         GitHub Pages deployment pipeline
 ```
+
+Three.js is vendored at `Wawaji/vendor/three.module.js` and mapped in the page's import map, so the game runs offline with no package manager.
 
 ## Notes
 
 - GitHub Pages for a **private** repository requires a paid GitHub plan (Pro, Team, or Enterprise). On a free plan the site only builds and serves if the repository is public.
-
-## Status
-
-Initial scaffold. Game and deployment pipeline are under construction.

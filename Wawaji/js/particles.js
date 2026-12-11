@@ -1,6 +1,7 @@
+import * as THREE from "three";
 import { clamp, rand } from "./util.js";
 
-const MAX = 180;
+const MAX = 150;
 
 const PALETTES = {
   confetti: ["#ff6b9d", "#ffd166", "#8fd0ff", "#a8e6c4", "#ffb4c8", "#ffffff"],
@@ -9,112 +10,118 @@ const PALETTES = {
   coin: ["#ffd166", "#fff0b3", "#f2a93b"],
 };
 
+function softTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.45, "rgba(255,255,255,.8)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
+}
+
 export class Particles {
-  constructor(canvas) {
-    this.canvas = canvas;
-    this.ctx = canvas.getContext("2d");
+  constructor(scene) {
+    this.scene = scene;
     this.items = [];
-    this.w = 1;
-    this.h = 1;
-    this.dpr = 1;
-    this.resize();
+    this.glow = softTexture();
+    this.confettiGeo = new THREE.PlaneGeometry(1, 0.55);
   }
 
-  resize() {
-    const rect = this.canvas.getBoundingClientRect();
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.w = Math.max(1, rect.width);
-    this.h = Math.max(1, rect.height);
-    this.canvas.width = Math.round(this.w * this.dpr);
-    this.canvas.height = Math.round(this.h * this.dpr);
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+  create(kind, color) {
+    if (kind === "confetti") {
+      const mesh = new THREE.Mesh(
+        this.confettiGeo,
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+      );
+      return mesh;
+    }
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.glow,
+        color,
+        transparent: true,
+        depthWrite: false,
+        blending: kind === "dust" ? THREE.NormalBlending : THREE.AdditiveBlending,
+      })
+    );
+    if (kind === "dust") {
+      sprite.material.blending = THREE.NormalBlending;
+      sprite.material.opacity = 0.7;
+    }
+    return sprite;
   }
 
-  spawn(xPct, yPct, kind = "spark", count = 10, spread = 1) {
+  spawn(position, kind = "spark", count = 10, spread = 1) {
     const colors = PALETTES[kind] || PALETTES.spark;
     for (let i = 0; i < count && this.items.length < MAX; i++) {
-      const angle = kind === "confetti" ? rand(-Math.PI, Math.PI) : rand(-Math.PI * 0.9, -Math.PI * 0.1);
-      const speed = rand(40, 190) * spread;
+      const color = colors[(Math.random() * colors.length) | 0];
+      const mesh = this.create(kind, color);
+      const angle = kind === "confetti" ? rand(-Math.PI, Math.PI) : rand(-Math.PI, Math.PI * 0.3);
+      const speed = rand(0.6, 3.2) * spread;
+      mesh.position.copy(position);
+      mesh.position.x += rand(-0.12, 0.12);
+      mesh.position.z += rand(-0.12, 0.12);
+      const size = kind === "dust" ? rand(0.16, 0.34) : rand(0.1, 0.22);
+      mesh.scale.setScalar(size);
+      this.scene.add(mesh);
       this.items.push({
-        x: (xPct / 100) * this.w,
-        y: (yPct / 100) * this.h,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - (kind === "confetti" ? 60 : 20),
-        size: kind === "dust" ? rand(2, 5) : rand(2.5, 7),
-        color: colors[(Math.random() * colors.length) | 0],
-        life: 1,
-        decay: rand(0.5, 1.1),
-        gravity: kind === "confetti" ? 240 : kind === "dust" ? 10 : 170,
-        drag: kind === "dust" ? 0.9 : 0.985,
-        spin: rand(-7, 7),
-        rot: rand(0, Math.PI * 2),
+        mesh,
         kind,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed + (kind === "confetti" ? 2.2 : 0.7),
+        vz: rand(-1.4, 1.4),
+        life: 1,
+        decay: rand(0.5, 1.05),
+        gravity: kind === "confetti" ? 3.4 : kind === "dust" ? 0.15 : 2.6,
+        drag: kind === "dust" ? 0.9 : 0.985,
+        spin: rand(-6, 6),
+        size,
       });
     }
   }
 
-  burstAt(node, kind = "spark", count = 10) {
-    const host = this.canvas.getBoundingClientRect();
-    const rect = node.getBoundingClientRect();
-    const x = ((rect.left + rect.width / 2 - host.left) / host.width) * 100;
-    const y = ((rect.top + rect.height / 2 - host.top) / host.height) * 100;
-    this.spawn(x, y, kind, count);
-  }
-
   update(dt) {
-    if (this.items.length === 0) {
-      if (this.dirty) {
-        this.ctx.clearRect(0, 0, this.w, this.h);
-        this.dirty = false;
-      }
-      return;
-    }
-    this.dirty = true;
-    const c = this.ctx;
-    c.clearRect(0, 0, this.w, this.h);
     for (let i = this.items.length - 1; i >= 0; i--) {
       const p = this.items[i];
       p.life -= p.decay * dt;
       if (p.life <= 0) {
+        this.scene.remove(p.mesh);
+        p.mesh.material.dispose();
         this.items.splice(i, 1);
         continue;
       }
-      p.vy += p.gravity * dt;
+      p.vy -= p.gravity * dt;
       p.vx *= Math.pow(p.drag, dt * 60);
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.rot += p.spin * dt;
-      c.globalAlpha = clamp(p.life, 0, 1);
-      c.fillStyle = p.color;
-      if (p.kind === "spark" || p.kind === "coin") {
-        c.save();
-        c.translate(p.x, p.y);
-        c.rotate(p.rot);
-        c.beginPath();
-        for (let s = 0; s < 4; s++) {
-          c.rotate(Math.PI / 2);
-          c.moveTo(0, -p.size);
-          c.quadraticCurveTo(p.size * 0.22, 0, 0, p.size * 0.26);
-        }
-        c.fill();
-        c.restore();
-      } else if (p.kind === "confetti") {
-        c.save();
-        c.translate(p.x, p.y);
-        c.rotate(p.rot);
-        c.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
-        c.restore();
+      p.vz *= Math.pow(p.drag, dt * 60);
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.position.z += p.vz * dt;
+      p.mesh.rotation.z += p.spin * dt;
+      p.mesh.rotation.x += p.spin * dt * 0.6;
+      if (p.kind === "confetti") {
+        p.mesh.scale.setScalar(p.size * (0.55 + p.life * 0.45));
       } else {
-        c.beginPath();
-        c.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        c.fill();
+        p.mesh.scale.setScalar(p.size * (0.6 + p.life * 0.8));
+        p.mesh.material.opacity = clamp(p.life, 0, 1) * (p.kind === "dust" ? 0.6 : 1);
+      }
+      if (p.mesh.position.y < 0.03) {
+        p.mesh.position.y = 0.03;
+        p.vy = Math.abs(p.vy) * 0.25;
+        p.vx *= 0.6;
+        p.vz *= 0.6;
       }
     }
-    c.globalAlpha = 1;
   }
 
   clear() {
+    for (const p of this.items) {
+      this.scene.remove(p.mesh);
+      p.mesh.material.dispose();
+    }
     this.items.length = 0;
-    this.ctx.clearRect(0, 0, this.w, this.h);
   }
 }

@@ -3,6 +3,7 @@ import { audio } from "./audio.js";
 export function bindControls(game) {
   const { btnLeft, btnRight, btnDrop, btnCoin, btnMute, btnReset, btnAgain, glass } = game.refs;
   const heldDirs = new Set();
+  let dragging = false;
 
   const startMove = (dir) => {
     audio.unlock();
@@ -53,10 +54,33 @@ export function bindControls(game) {
     game.reset();
   });
 
+  const aim = (event) => {
+    const rect = glass.getBoundingClientRect();
+    game.machine.setParallax(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      ((event.clientY - rect.top) / rect.height) * 2 - 1
+    );
+  };
+
+  glass.addEventListener("pointermove", (event) => {
+    aim(event);
+    if (event.pointerType === "mouse" || dragging) game.pointAt(event.clientX, event.clientY);
+  });
+
   glass.addEventListener("pointerdown", (event) => {
     if (event.target.closest("button")) return;
     audio.unlock();
-    game.pointAt(event.clientX);
+    dragging = true;
+    glass.setPointerCapture?.(event.pointerId);
+    aim(event);
+    game.pointAt(event.clientX, event.clientY);
+  });
+
+  glass.addEventListener("pointerup", () => (dragging = false));
+  glass.addEventListener("pointercancel", () => (dragging = false));
+  glass.addEventListener("pointerleave", (event) => {
+    dragging = false;
+    if (event.pointerType === "mouse") game.machine.setParallax(0, 0);
   });
 
   window.addEventListener("keydown", (event) => {

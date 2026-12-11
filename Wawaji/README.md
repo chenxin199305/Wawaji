@@ -1,6 +1,6 @@
 # Wawaji
 
-A polished, dependency-free browser claw machine game — part of the workspace
+A 3D browser claw machine game rendered with Three.js — part of the workspace
 root of this repo, which is published as a static GitHub Pages site.
 
 Play: https://chenxin199305.github.io/Wawaji/

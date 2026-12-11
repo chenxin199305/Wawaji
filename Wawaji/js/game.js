@@ -1,34 +1,41 @@
+import * as THREE from "three";
 import { clamp, dist, lerp, pick, rand } from "./util.js";
-import { createDoll, DOLL_IDS, dollName, miniDoll } from "./dolls.js";
+import { createDollModel, disposeDollModel, DOLL_IDS, dollName, dollType, miniDoll } from "./dolls.js";
 import { storage } from "./storage.js";
 import { audio } from "./audio.js";
+import { WORLD } from "./scene.js";
 
-const HOME_X = 8;
-const MIN_X = 5;
-const MAX_X = 94;
-const TOP_Y = 28;
-const BOTTOM_Y = 73;
-const REACH = 8.5;
-const MOVE_SPEED = 44;
-const DROP_SPEED = 62;
-const LIFT_SPEED = 32;
-const RETURN_SPEED = 46;
-const CLOSE_MS = 540;
-const RELEASE_MS = 500;
+const MIN_X = -2.58;
+const MAX_X = 2.62;
+const HOME_X = WORLD.homeX;
+const TOP_Y = 5.35;
+const BOTTOM_Y = 1.12;
+const REACH = 0.62;
+const Z_REACH = 0.82;
+const MOVE_SPEED = 2.1;
+const DROP_SPEED = 3.6;
+const LIFT_SPEED = 1.9;
+const RETURN_SPEED = 2.7;
+const CLOSE_MS = 560;
+const RELEASE_MS = 520;
 const RESULT_MS = 3400;
 const PIT_COUNT = 8;
 const SHELF_SLOTS = 12;
 const MAX_CREDITS = 9;
+const DOLL_R = 0.3;
 
 const ACTIVE = new Set(["dropping", "closing", "lifting", "returning", "releasing"]);
+const PILE = { minX: -1.05, maxX: 2.5, minZ: -1.08, maxZ: 1.08 };
+
+const heldOffset = new THREE.Vector3(0, -1.0, 0.03);
+const tmpVec = new THREE.Vector3();
 
 export class Game {
-  constructor(refs, particles) {
+  constructor(refs, particles, machine) {
     this.refs = refs;
     this.particles = particles;
+    this.machine = machine;
     this.glass = refs.glass;
-    this.pit = refs.pit;
-    this.claw = refs.claw;
     this.status = refs.status;
     this.result = refs.result;
     this.shelf = refs.shelf;
@@ -48,7 +55,6 @@ export class Game {
     this.tipY = TOP_Y;
     this.sway = 0;
     this.timers = new Set();
-    this.glassH = 600;
     this.resultTimer = null;
     this.lastStatus = "";
 
@@ -56,7 +62,8 @@ export class Game {
     this.renderShelf();
     this.syncMute();
     this.refresh();
-    this.layout();
+    this.machine.setClawX(this.x);
+    this.machine.setTip(this.tipY);
     this.setStatus("INSERT COIN TO PLAY");
   }
 
@@ -77,59 +84,71 @@ export class Game {
     this.resultTimer = null;
   }
 
-  layout() {
-    this.glassH = this.glass.clientHeight || 600;
-    this.applyClaw();
-  }
-
-  createDollRecord(id, x, y, falling = false) {
-    const built = createDoll(id);
-    const el = built.el;
-    const inner = el.firstChild;
-    el.style.width = `${rand(13.2, 16.4).toFixed(1)}cqw`;
+  createDollRecord(id, x, z, falling = false) {
+    const model = createDollModel(id);
     const doll = {
-      id: built.type.id,
-      name: built.type.name,
-      weight: built.type.weight,
-      el,
-      inner,
+      id,
+      name: dollName(id),
+      weight: 1,
+      model,
       state: falling ? "falling" : "resting",
       x,
-      y,
-      vx: falling ? rand(-8, 8) : 0,
+      y: falling ? rand(2.6, 3.4) : 0,
+      z,
+      vx: falling ? rand(-0.7, 0.7) : 0,
       vy: 0,
-      rot: rand(-8, 8),
-      floor: rand(84, 90),
-      scaredTimer: null,
+      vz: falling ? rand(-0.4, 0.4) : 0,
+      rot: rand(-Math.PI, Math.PI),
+      spin: falling ? rand(-2, 2) : 0,
+      tilt: 0,
+      scared: false,
     };
-    this.pit.appendChild(el);
+    doll.weight = dollType(id).weight;
+    this.machine.root.add(model);
     this.dolls.push(doll);
     this.place(doll);
     return doll;
   }
 
   buildPit() {
-    for (const doll of this.dolls) doll.el.remove();
+    for (const doll of this.dolls) {
+      doll.model.parent?.remove(doll.model);
+      disposeDollModel(doll.model);
+    }
     this.dolls = [];
     this.held = null;
     const pool = [...DOLL_IDS].sort(() => Math.random() - 0.5);
     for (let i = 0; i < PIT_COUNT; i++) {
-      const x = 24 + (i / (PIT_COUNT - 1)) * 66 + rand(-2.5, 2.5);
-      this.createDollRecord(pool[i % pool.length], clamp(x, 22, 92), rand(84, 89));
+      let x = 0;
+      let z = 0;
+      for (let tries = 0; tries < 30; tries++) {
+        x = rand(PILE.minX, PILE.maxX);
+        z = rand(PILE.minZ, PILE.maxZ);
+        if (!this.dolls.some((d) => dist(d.x, x) < DOLL_R * 1.9 && dist(d.z, z) < DOLL_R * 1.9)) break;
+      }
+      this.createDollRecord(pool[i % pool.length], x, z);
     }
   }
 
   spawnDoll() {
-    const doll = this.createDollRecord(pick(DOLL_IDS), rand(24, 90), 9, true);
-    doll.vy = rand(10, 30);
-    doll.el.classList.add("scared");
-    this.after(900, () => doll.el.classList.remove("scared"));
+    const doll = this.createDollRecord(pick(DOLL_IDS), rand(0.4, 2.3), rand(-0.9, 0.9), true);
+    doll.vy = rand(-1.6, 0);
+    this.setScared(doll, true, 1000);
+  }
+
+  setScared(doll, scared, ms = 600) {
+    doll.scared = scared;
+    if (doll.scaredTimer) clearTimeout(doll.scaredTimer);
+    if (scared) doll.scaredTimer = setTimeout(() => (doll.scared = false), ms);
   }
 
   place(doll) {
-    doll.el.style.left = `${doll.x}%`;
-    doll.el.style.top = `${doll.y}%`;
-    doll.inner.style.setProperty("--rot", `${doll.rot}deg`);
+    doll.model.position.set(doll.x, doll.y, doll.z);
+    doll.model.rotation.set(0, doll.rot, doll.tilt);
+    const wobble = doll.scared ? Math.sin(performance.now() / 55) * 0.09 : 0;
+    doll.model.rotation.z = doll.tilt + wobble;
+    const jump = doll.scared ? Math.abs(Math.sin(performance.now() / 90)) * 0.035 : 0;
+    doll.model.position.y += jump;
   }
 
   /* ---------------- audio + mute ---------------- */
@@ -198,7 +217,7 @@ export class Game {
     }
     this.credits = Math.min(MAX_CREDITS, this.credits + 1);
     audio.coin();
-    this.particles.spawn(50, 92, "coin", 8, 0.7);
+    this.particles.spawn(new THREE.Vector3(this.x, 1.1, 2.1), "coin", 12, 0.7);
     this.refresh();
     this.setState("ready");
     this.setStatus("READY — MOVE AND DROP");
@@ -227,11 +246,12 @@ export class Game {
     if (this.moveDirs.length === 0 && this.state === "ready") audio.motorStop();
   }
 
-  pointAt(clientX) {
+  pointAt(clientX, clientY) {
     if (this.state !== "ready" || this.credits <= 0) return;
-    const rect = this.glass.getBoundingClientRect();
-    this.x = clamp(((clientX - rect.left) / rect.width) * 100, MIN_X, MAX_X);
-    this.applyClaw();
+    const worldX = this.machine.aimAt(clientX, clientY);
+    if (worldX == null) return;
+    this.x = clamp(worldX, MIN_X, MAX_X);
+    this.machine.setClawX(this.x);
   }
 
   drop() {
@@ -257,22 +277,21 @@ export class Game {
     this.setStatus("CLOSING…");
     audio.motorStop();
     audio.thunk();
-    this.particles.spawn(this.x, this.tipY + 2, "dust", 10, 0.7);
-    this.claw.classList.add("closing");
+    this.particles.spawn(new THREE.Vector3(this.x, this.tipY, 0.1), "dust", 10, 0.7);
+    this.machine.kick(0.09);
 
     const candidates = this.dolls
-      .filter((d) => d.state === "resting" && dist(d.x, this.x) <= REACH)
-      .sort((a, b) => dist(a.x, this.x) - dist(b.x, this.x));
+      .filter((d) => d.state === "resting" && dist(d.x, this.x) <= REACH && dist(d.z, 0) <= Z_REACH)
+      .sort((a, b) => dist(a.x, this.x) + dist(a.z, 0) - dist(b.x, this.x) - dist(b.z, 0));
     const target = candidates[0] || null;
 
     if (target) {
-      const offset = dist(target.x, this.x);
-      const alignment = clamp(1 - offset / REACH, 0, 1);
+      const offset = Math.hypot(dist(target.x, this.x) / REACH, dist(target.z, 0) / Z_REACH);
+      const alignment = clamp(1 - offset * 0.85, 0, 1);
       this.grip = clamp(alignment * rand(0.5, 1.05) * (1.4 - target.weight * 0.35), 0, 0.97);
       if (typeof this.forceGrip === "number") this.grip = this.forceGrip;
       this.showGrip(Math.round(this.grip * 100), this.grip >= 0.44);
-      target.el.classList.add("scared");
-      this.after(600, () => target.el.classList.remove("scared"));
+      this.setScared(target, true, 700);
     } else {
       this.grip = 0;
       this.showGrip(0, false);
@@ -280,22 +299,20 @@ export class Game {
 
     const success = target && this.grip >= 0.44;
 
-    this.after(420, () => this.claw.classList.add("closed"));
+    this.after(380, () => this.machine.setClawOpen(0));
 
     this.after(CLOSE_MS, () => {
       if (success && this.dolls.includes(target)) {
         this.held = target;
         target.state = "held";
-        target.vx = 0;
-        target.vy = 0;
-        target.el.classList.add("held");
-        this.particles.burstAt(target.el, "spark", 12);
+        target.vx = target.vy = target.vz = 0;
+        this.machine.attach(target.model);
+        target.model.position.copy(heldOffset);
+        target.model.rotation.set(0.1, 0, 0);
+        this.particles.spawn(tmpVec.set(target.x, 0.75, target.z), "spark", 12, 1);
         audio.grab();
-        this.claw.classList.remove("closed");
-        this.claw.classList.add("holding");
         this.setStatus(`GRIP ${Math.round(this.grip * 100)}% — LIFTING`);
       } else {
-        this.claw.classList.add("closed");
         this.setStatus("EMPTY CLAW…");
       }
       this.setState("lifting");
@@ -305,7 +322,7 @@ export class Game {
 
   startRelease() {
     this.setState("releasing");
-    this.claw.classList.remove("holding", "closed");
+    this.machine.setClawOpen(1);
     audio.release();
     audio.motorStop();
     this.setStatus("RELEASING…");
@@ -313,15 +330,8 @@ export class Game {
     if (this.held) {
       const doll = this.held;
       this.held = null;
-      doll.state = "falling";
-      doll.x = clamp(HOME_X + rand(-1.5, 1.5), 5, 11);
-      doll.y = this.tipY + 7;
-      doll.vx = rand(-5, 5);
-      doll.vy = 26;
-      doll.el.classList.remove("held");
-      doll.el.classList.add("sliding");
-      this.place(doll);
-      return; // the fall into the chute decides the outcome
+      this.dropIntoChute(doll);
+      return;
     }
 
     this.after(RELEASE_MS, () => {
@@ -329,19 +339,35 @@ export class Game {
     });
   }
 
+  dropIntoChute(doll) {
+    this.machine.detach(doll.model);
+    doll.model.getWorldPosition(tmpVec);
+    doll.model.rotation.set(rand(-0.3, 0.3), rand(-Math.PI, Math.PI), rand(-0.3, 0.3));
+    this.machine.root.add(doll.model);
+    doll.model.position.copy(tmpVec);
+    doll.state = "falling";
+    doll.x = WORLD.chute.x + rand(-0.08, 0.08);
+    doll.z = rand(-0.28, 0.28);
+    doll.y = Math.max(0.4, tmpVec.y);
+    doll.vx = rand(-0.3, 0.3);
+    doll.vy = -0.4;
+    doll.vz = 0;
+    doll.rot = rand(-0.4, 0.4);
+    doll.spin = rand(-3, 3);
+  }
+
   finishWin() {
     if (this.state === "result") return;
     this.stopHolding();
     audio.motorStop();
     this.setState("result");
-    const name = dollName(this.lastWon);
     this.setStatus("PRIZE COLLECTED!");
     this.showResult(true, this.lastWon);
     audio.win();
-    this.shake("shake");
-    this.particles.spawn(50, 12, "confetti", 28, 1.3);
-    this.particles.spawn(50, 55, "spark", 8, 1.1);
-    this.announce(`You win! ${name} joined your prize shelf.`);
+    this.machine.kick(0.3);
+    this.particles.spawn(new THREE.Vector3(0, 4.6, 1.4), "confetti", 34, 1.4);
+    this.particles.spawn(new THREE.Vector3(WORLD.chute.x, 0.9, 0.6), "spark", 12, 1);
+    this.announce(`You win! ${dollName(this.lastWon)} joined your prize shelf.`);
     this.resultTimer = this.after(RESULT_MS, () => this.endResult());
   }
 
@@ -353,21 +379,22 @@ export class Game {
     this.setStatus("THE CLAW CAME BACK EMPTY", true);
     this.showResult(false, null);
     audio.fail();
-    this.shake("shake");
-    this.particles.spawn(this.x, 70, "dust", 10, 0.8);
+    this.machine.kick(0.22);
+    this.particles.spawn(new THREE.Vector3(this.x, 0.7, 0.15), "dust", 12, 0.8);
     this.announce("So close! The claw came back empty.");
     this.resultTimer = this.after(RESULT_MS, () => this.endResult());
   }
 
   stopHolding() {
-    this.claw.classList.remove("holding", "closing", "closed");
+    if (this.held) this.machine.detach(this.held.model);
+    this.machine.setClawOpen(1);
     this.held = null;
   }
 
   endResult() {
     if (this.state !== "result") return;
     this.hideResult();
-    this.claw.classList.remove("closing", "closed", "holding");
+    this.machine.setClawOpen(1);
     if (this.credits > 0) {
       this.setState("ready");
       this.setStatus("READY — MOVE AND DROP");
@@ -390,11 +417,7 @@ export class Game {
     this.result.hidden = false;
     this.result.classList.toggle("fail", !win);
     this.refs.resultArt.innerHTML = "";
-    if (win && dollId) {
-      const mini = miniDoll(dollId);
-      mini.classList.add("doll", `doll--${dollId}`);
-      this.refs.resultArt.appendChild(mini);
-    }
+    if (win && dollId) this.refs.resultArt.appendChild(miniDoll(dollId));
     this.refs.resultTitle.textContent = win ? "YOU WIN!" : "SO CLOSE!";
     this.refs.resultLine.textContent = win
       ? `${dollName(dollId)} joined your prize shelf!`
@@ -405,7 +428,7 @@ export class Game {
 
   showGrip(percent, good) {
     this.gripReadout.textContent = `GRIP ${percent}%`;
-    this.gripReadout.style.background = good ? "" : "#ff9b7a";
+    this.gripReadout.classList.toggle("bad", !good);
     this.gripReadout.classList.add("show");
     this.after(1600, () => this.gripReadout.classList.remove("show"));
   }
@@ -414,19 +437,22 @@ export class Game {
     if (!this.held) return;
     const doll = this.held;
     this.held = null;
+    this.machine.setClawOpen(0.15);
+    this.machine.detach(doll.model);
+    doll.model.getWorldPosition(tmpVec);
+    this.machine.root.add(doll.model);
+    doll.model.position.copy(tmpVec);
     doll.state = "falling";
-    doll.x = this.x + rand(-1, 1);
-    doll.y = this.tipY + 7;
-    doll.vx = rand(-26, 26);
-    doll.vy = rand(-24, 6);
-    doll.rot = rand(-16, 16);
-    doll.el.classList.remove("held");
-    doll.el.classList.add("sliding");
-    this.place(doll);
-    this.claw.classList.remove("holding");
-    this.claw.classList.add("closed");
+    doll.x = clamp(this.x + rand(-0.12, 0.12), MIN_X, MAX_X);
+    doll.z = clamp(tmpVec.z + rand(-0.1, 0.1), -1.15, 1.15);
+    doll.y = Math.max(0.5, tmpVec.y - 0.2);
+    doll.vx = rand(-1.4, 1.4);
+    doll.vz = rand(-0.5, 0.5);
+    doll.vy = -0.2;
+    doll.rot = rand(-0.5, 0.5);
+    doll.spin = rand(-4, 4);
     this.gripReadout.classList.remove("show");
-    this.particles.spawn(doll.x, doll.y, "dust", 10, 0.8);
+    this.particles.spawn(tmpVec.clone().setY(doll.y), "dust", 10, 0.8);
     audio.slip();
     this.setStatus("IT SLIPPED!", true);
     this.announce("The doll slipped out of the claw!");
@@ -437,19 +463,17 @@ export class Game {
     if (index === -1) return;
     this.dolls.splice(index, 1);
     if (doll.scaredTimer) clearTimeout(doll.scaredTimer);
-    doll.el.classList.remove("held", "sliding");
-    doll.el.remove();
+    doll.model.parent?.remove(doll.model);
+    disposeDollModel(doll.model);
 
     if (won) {
       this.lastWon = doll.id;
       this.prizes.push(doll.id);
       storage.savePrizes(this.prizes);
       this.renderShelf();
-      this.refs.flap.classList.remove("pop");
-      void this.refs.flap.offsetWidth;
-      this.refs.flap.classList.add("pop");
+      this.machine.popFlap();
       audio.chute();
-      this.particles.spawn(HOME_X + 5, 88, "spark", 14, 1);
+      this.particles.spawn(new THREE.Vector3(WORLD.chute.x, 0.45, 1.1), "spark", 14, 1);
       this.after(1500, () => {
         if (this.dolls.length < PIT_COUNT) this.spawnDoll();
       });
@@ -498,49 +522,25 @@ export class Game {
     this.buildPit();
     this.renderShelf();
     this.result.hidden = true;
+    this.machine.setClawX(this.x);
+    this.machine.setTip(this.tipY);
     this.setState("idle");
     this.setStatus("INSERT COIN TO PLAY");
-    this.applyClaw();
-    this.shake("shake");
+    this.machine.kick(0.2);
     this.announce("Game reset. Insert a coin to play.");
   }
 
   /* ---------------- per-frame ---------------- */
 
-  shake(kind) {
-    const cab = this.refs.cabinet;
-    cab.classList.remove("shake", "shake-hard");
-    void cab.offsetWidth;
-    cab.classList.add(kind);
-    this.after(650, () => cab.classList.remove(kind));
-  }
-
-  applyClaw() {
-    const clawH = this.claw.getBoundingClientRect().height || 64;
-    const tipPx = (this.tipY / 100) * this.glassH;
-    const line = clamp(tipPx - clawH, 0, this.glassH * 1.2);
-    const xValue = `${this.x.toFixed(2)}%`;
-    const lineValue = `${line.toFixed(1)}px`;
-    if (xValue !== this.lastClawX) {
-      this.lastClawX = xValue;
-      this.glass.style.setProperty("--claw-x", xValue);
-    }
-    if (lineValue !== this.lastLine) {
-      this.lastLine = lineValue;
-      this.glass.style.setProperty("--line", lineValue);
-    }
-  }
-
   holdDoll(dt) {
     if (!this.held) return;
     this.sway += dt;
-    const sway = Math.sin(this.sway * 7) * 5;
+    const sway = Math.sin(this.sway * 6.2) * 0.07;
     const doll = this.held;
-    const targetX = clamp(this.x + Math.sin(this.sway * 5) * 0.55, 3, 97);
-    doll.x = lerp(doll.x, targetX, 0.22);
-    doll.y = lerp(doll.y, this.tipY + 7, 0.3);
-    doll.rot = sway;
-    this.place(doll);
+    doll.model.position.x = lerp(doll.model.position.x, heldOffset.x + Math.sin(this.sway * 4.6) * 0.045, 0.22);
+    doll.model.position.y = lerp(doll.model.position.y, heldOffset.y, 0.3);
+    doll.model.rotation.z = sway;
+    doll.model.rotation.y = sway * 0.7;
   }
 
   rollSlip(dt) {
@@ -549,102 +549,131 @@ export class Game {
     if (Math.random() < dt * rate) this.slip();
   }
 
+  separateDolls() {
+    for (let i = 0; i < this.dolls.length; i++) {
+      const a = this.dolls[i];
+      if (a.state === "held") continue;
+      for (let j = i + 1; j < this.dolls.length; j++) {
+        const b = this.dolls[j];
+        if (b.state === "held") continue;
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const d = Math.hypot(dx, dz);
+        const min = DOLL_R * 1.75;
+        if (d > 0.0001 && d < min) {
+          const push = (min - d) / 2;
+          a.x -= (dx / d) * push;
+          a.z -= (dz / d) * push;
+          b.x += (dx / d) * push;
+          b.z += (dz / d) * push;
+        }
+      }
+    }
+  }
+
   updateDolls(dt) {
     for (let i = this.dolls.length - 1; i >= 0; i--) {
       const doll = this.dolls[i];
       if (doll.state !== "falling") continue;
       if (doll === this.held) continue;
-      doll.vy += 420 * dt;
+      doll.vy -= 9.2 * dt;
       doll.x += doll.vx * dt;
       doll.y += doll.vy * dt;
-      doll.rot += doll.vx * dt * 1.4;
+      doll.z += doll.vz * dt;
+      doll.rot += doll.spin * dt;
 
-      if (doll.x < 15.2 && doll.y > 96) {
-        this.removeDoll(doll, true);
-        continue;
-      }
+      const inChute = doll.x < WORLD.chute.x + WORLD.chute.halfW - 0.12 && Math.abs(doll.z) < WORLD.chute.halfD;
+      const floorY = inChute ? -0.32 : 0;
 
-      if (doll.x < 15.2) {
-        doll.x = clamp(doll.x, 1, 14);
-      } else {
-        doll.x = clamp(doll.x, 17, 96);
-        if (doll.y >= doll.floor) {
-          doll.y = doll.floor;
-          if (doll.vy > 55) {
-            doll.vy *= -0.32;
-            doll.vx *= 0.7;
-            this.particles.spawn(doll.x, doll.y, "dust", 4, 0.5);
-          } else {
-            doll.vy = 0;
-            doll.vx = 0;
-            doll.state = "resting";
-            doll.rot = rand(-6, 6);
-            doll.el.classList.remove("sliding");
-            doll.el.classList.add("scared");
-            doll.scaredTimer = setTimeout(() => doll.el.classList.remove("scared"), 500);
-          }
+      if (doll.y <= floorY && doll.vy < 0) {
+        doll.y = floorY;
+        if (inChute) {
+          this.removeDoll(doll, true);
+          continue;
+        }
+        if (doll.vy < -2.4) {
+          doll.vy *= -0.34;
+          doll.vx *= 0.7;
+          doll.vz *= 0.7;
+          this.particles.spawn(new THREE.Vector3(doll.x, 0.06, doll.z), "dust", 4, 0.5);
+        } else {
+          doll.vy = 0;
+          doll.vx = 0;
+          doll.vz = 0;
+          doll.spin = 0;
+          doll.tilt = 0;
+          doll.state = "resting";
+          doll.y = 0;
+          doll.rot = rand(-Math.PI, Math.PI);
+          this.setScared(doll, true, 500);
         }
       }
-      this.place(doll);
+
+      if (!inChute) {
+        doll.x = clamp(doll.x, MIN_X, PILE.maxX + 0.2);
+        doll.z = clamp(doll.z, PILE.minZ - 0.1, PILE.maxZ + 0.1);
+      }
+      if (doll.x < WORLD.chute.x - 0.4) doll.x = WORLD.chute.x - 0.4;
+    }
+    this.separateDolls();
+    for (const doll of this.dolls) {
+      if (doll.state !== "held") this.place(doll);
     }
   }
 
   updateNear() {
-    const nearR = 12;
     for (const doll of this.dolls) {
       if (doll.state !== "resting") continue;
-      const d = dist(doll.x, this.x);
-      doll.el.classList.toggle("near", d < nearR);
-      doll.el.classList.toggle("scared", d < 6);
+      const near = dist(doll.x, this.x) < 0.85 && Math.abs(doll.z) < 0.8;
+      if (near !== doll.scared) this.setScared(doll, near, 400);
     }
   }
 
   update(dt) {
-    const active = ACTIVE.has(this.state);
-
     if (this.state === "ready") {
       const dir = this.moveDirs[this.moveDirs.length - 1] || 0;
       if (dir !== 0) {
         this.x = clamp(this.x + dir * MOVE_SPEED * dt, MIN_X, MAX_X);
+        this.machine.setClawX(this.x);
       }
     } else if (this.state === "dropping") {
-      this.tipY += DROP_SPEED * dt;
-      if (this.tipY >= BOTTOM_Y) {
+      this.tipY -= DROP_SPEED * dt;
+      if (this.tipY <= BOTTOM_Y) {
         this.tipY = BOTTOM_Y;
+        this.machine.setTip(this.tipY);
         this.beginClose();
       }
-    } else if (this.state === "closing") {
-      /* wait for the scheduled lift */
     }
 
     if (this.state === "lifting") {
-      this.tipY = Math.max(TOP_Y, this.tipY - LIFT_SPEED * dt);
+      this.tipY = Math.min(TOP_Y, this.tipY + LIFT_SPEED * dt);
+      this.machine.setTip(this.tipY);
       this.holdDoll(dt);
       this.rollSlip(dt);
-      if (this.tipY <= TOP_Y) {
+      if (this.tipY >= TOP_Y) {
         this.setState("returning");
         audio.motorStart();
         this.setStatus("RETURNING…");
       }
     } else if (this.state === "returning") {
       this.x = Math.max(HOME_X, this.x - RETURN_SPEED * dt);
+      this.machine.setClawX(this.x);
       this.holdDoll(dt);
       this.rollSlip(dt);
-      if (this.x <= HOME_X + 0.35) {
+      if (this.x <= HOME_X + 0.02) {
         this.x = HOME_X;
-        this.applyClaw();
+        this.machine.setClawX(this.x);
         this.startRelease();
       }
-    } else if (this.state === "releasing") {
-      /* doll falls into the chute via physics */
     } else if (this.state === "result") {
       this.x = lerp(this.x, HOME_X, 0.1);
       this.tipY = lerp(this.tipY, TOP_Y, 0.12);
+      this.machine.setClawX(this.x);
+      this.machine.setTip(this.tipY);
     }
 
-    if (active) this.applyClaw();
-    else if (this.state === "idle" || this.state === "ready") this.applyClaw();
-
+    this.machine.setTip(this.tipY);
+    if (this.held) this.holdDoll(dt);
     this.updateDolls(dt);
     if (this.state === "ready") this.updateNear();
   }

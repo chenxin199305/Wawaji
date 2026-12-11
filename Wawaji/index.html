@@ -4,10 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1a1030">
-  <meta name="description" content="Wawaji — a cute, fully offline claw machine game. Insert a coin, line up the claw, and win a plush pal.">
-  <title>Wawaji — Lucky Claw</title>
+  <meta name="description" content="Wawaji — a cute claw machine game rendered in 3D. Insert a coin, line up the claw, and win a plush pal.">
+  <title>Wawaji — Lucky Claw 3D</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23ff6b9d'/%3E%3Cpath d='M20 14v14a12 12 0 0 0 24 0V14M32 40v12M22 52h20' fill='none' stroke='%23fff6e9' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -24,7 +27,7 @@
   <header class="hud">
     <div class="hud-brand">
       <span class="hud-logo">WAWAJI</span>
-      <span class="hud-tag">LUCKY CLAW</span>
+      <span class="hud-tag">LUCKY CLAW 3D</span>
     </div>
     <dl class="stats">
       <div class="stat">
@@ -52,69 +55,22 @@
   </header>
 
   <main class="stage">
-    <section class="cabinet" id="cabinet" aria-label="Wawaji claw machine">
+    <section class="cabinet" id="cabinet" aria-label="Wawaji 3D claw machine">
       <div class="marquee">
         <div class="bulbs" aria-hidden="true">
           <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
         </div>
         <p class="marquee-kicker">★ PRIZE EVERY TIME ★</p>
         <h1 class="marquee-title">WAWAJI</h1>
-        <p class="marquee-sub">LUCKY&nbsp;CLAW</p>
+        <p class="marquee-sub">LUCKY&nbsp;CLAW&nbsp;3D</p>
       </div>
 
       <div class="machine">
         <div class="glass" id="glass">
-          <div class="interior" aria-hidden="true">
-            <div class="sky-glow"></div>
-            <div class="moon"></div>
-            <span class="sky-star a"></span>
-            <span class="sky-star b"></span>
-            <span class="sky-star c"></span>
-            <span class="sky-star d"></span>
-            <div class="cloud c1"></div>
-            <div class="cloud c2"></div>
-            <div class="bunting"></div>
-            <div class="wall-sign">LUCKY<span>PRIZE</span></div>
-            <div class="floor-grid"></div>
-            <div class="floor-pad"></div>
-          </div>
-
-          <div class="chute" aria-hidden="true">
-            <span class="chute-label">PRIZE</span>
-            <span class="chute-flap"></span>
-          </div>
-
-          <div class="rail" aria-hidden="true"><span class="rail-shine"></span></div>
-
-          <div class="rig" id="rig" aria-hidden="true">
-            <div class="trolley">
-              <span class="trolley-bolt l"></span>
-              <span class="trolley-bolt r"></span>
-              <span class="trolley-lamp"></span>
-            </div>
-            <div class="cable" id="cable"></div>
-            <div class="claw" id="claw">
-              <svg class="claw-svg" viewBox="0 0 80 100">
-                <g class="claw-head">
-                  <path class="claw-post" d="M40 2v12"/>
-                  <rect class="claw-block" x="27" y="12" width="26" height="17" rx="7"/>
-                  <rect class="claw-block low" x="33" y="25" width="14" height="9" rx="4"/>
-                </g>
-                <g class="claw-prongs">
-                  <path class="claw-arm arm-left" d="M35 30 C28 48 20 58 15 78"/>
-                  <path class="claw-arm arm-right" d="M45 30 C52 48 60 58 65 78"/>
-                  <path class="claw-arm arm-mid" d="M40 31 L40 64"/>
-                  <path class="claw-tip tip-left" d="M15 78 C13 84 17 88 22 89"/>
-                  <path class="claw-tip tip-right" d="M65 78 C67 84 63 88 58 89"/>
-                </g>
-              </svg>
-              <span class="grip-readout" id="grip-readout" aria-hidden="true"></span>
-            </div>
-          </div>
-
-          <div class="pit" id="pit" aria-hidden="true"></div>
-          <canvas class="fx" id="fx" aria-hidden="true"></canvas>
+          <canvas class="scene" id="scene" aria-hidden="true"></canvas>
           <div class="glass-shine" aria-hidden="true"></div>
+          <div class="glass-vignette" aria-hidden="true"></div>
+          <span class="grip-readout" id="grip-readout" aria-hidden="true"></span>
 
           <p class="status" id="status">INSERT COIN TO PLAY</p>
 
@@ -158,7 +114,7 @@
         <div class="cabinet-feet" aria-hidden="true"><span></span><span></span></div>
       </div>
     </section>
-    <p class="hint"><kbd>←</kbd><kbd>→</kbd> move <span class="dot">·</span> <kbd>space</kbd> drop <span class="dot">·</span> or use the buttons</p>
+    <p class="hint"><kbd>←</kbd><kbd>→</kbd> move <span class="dot">·</span> <kbd>space</kbd> drop <span class="dot">·</span> drag the glass to aim <span class="dot">·</span> or use the buttons</p>
   </main>
 
   <div class="sr-only" id="live" aria-live="polite"></div>
