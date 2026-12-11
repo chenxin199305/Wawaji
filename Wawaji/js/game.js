@@ -343,7 +343,7 @@ export class Game {
     if (this.state !== "ready" || this.credits <= 0) return;
     const aim = this.machine.aimAt(clientX, clientY);
     if (aim == null) return;
-    const aimX = typeof aim === "number" ? aim : aim.x;
+    const aimX = typeof aim === "number" ? aim : (aim.x ?? this.x);
     const aimZ = typeof aim === "number" ? this.z : (aim.z ?? this.z);
     this.x = clamp(aimX, MIN_X, MAX_X);
     this.z = clamp(aimZ, MIN_Z, MAX_Z);
