@@ -20,8 +20,8 @@
   --chrome-3: #8c8199;
   --led: #ffbc5c;
   --focus: #ffd166;
-  --shell-w: min(calc(100vw - 8px), calc(100dvh - clamp(320px, 100dvh - 170px, 374px)), 500px);
-  --hud-w: min(calc(100vw - 8px), max(var(--shell-w), 250px), 420px);
+  --shell-w: min(calc(100vw - 8px), max(160px, calc(100dvh - clamp(320px, 100dvh - 170px, 374px))), 500px);
+  --hud-w: min(calc(100vw - 8px), max(var(--shell-w), 254px));
   color-scheme: dark;
   font-family: "Segoe UI", "Avenir Next", system-ui, -apple-system, sans-serif;
   color: var(--cream);
@@ -972,6 +972,18 @@ button {
   .status { padding-left: 6px; padding-right: 6px; }
 }
 
+@media (max-width: 360px) {
+  .result-art { display: none; }
+}
+
+@media (max-width: 320px) {
+  .hud { gap: 4px; padding: 4px 6px; }
+  .stats { gap: 3px; }
+  .stat { padding: 2px 3px; }
+  .stat dt { letter-spacing: .02em; }
+  .hud-actions { gap: 4px; }
+}
+
 /* the marquee only appears when the viewport is tall enough to carry it */
 @media (max-height: 999px) {
   .marquee { display: none; }
@@ -1014,8 +1026,9 @@ button {
 
   .result { padding: 5px; }
   .result-card { width: min(94%, 260px); padding: 6px 9px 7px; }
-  .result-art, .result-line { display: none; }
+  .result-art { display: none; }
   .result-title { margin: 0 0 1px; font-size: 18px; }
+  .result-line { margin-bottom: 5px; font-size: 9.5px; }
   .play-again { padding: 6px 9px; font-size: 10px; }
   .result-coin-note { font-size: 9.5px; line-height: 1.3; margin-top: 5px; }
 }
@@ -1029,17 +1042,25 @@ button {
   .deck { margin-top: 4px; padding: 4px 3px 5px; }
   .drop-btn { width: 44px; }
   .coin-slot { margin-top: 3px; padding: 2px 6px; }
-  .coin-slot-mouth { width: 26px; height: 18px; }
-  .coin-slot-text strong { font-size: 9px; letter-spacing: .1em; }
-  .coin-slot-text small { font-size: 7.5px; letter-spacing: .04em; }
+  .coin-slot-mouth { width: 24px; height: 18px; }
+  .coin-slot-text strong { font-size: 9.5px; letter-spacing: .1em; }
+  .coin-slot-text small { font-size: 8px; letter-spacing: .04em; }
   .shelf-label { display: none; }
   .prize-shelf { margin-top: 4px; padding: 3px 6px 4px; }
 
-  .result { padding: 3px; }
-  .result-card { width: min(96%, 240px); padding: 4px 6px 5px; }
+  .result { padding: 2px; }
+  .result-card { width: min(100%, 240px); padding: 3px 5px 4px; }
   .result-title { margin: 0 0 1px; font-size: 16px; }
-  .play-again { padding: 4px 6px; font-size: 9.5px; }
-  .result-coin-note { margin-top: 3px; font-size: 8.5px; line-height: 1.25; }
+  .result-line { margin-bottom: 2px; font-size: 9px; line-height: 1.2; }
+  .play-again { padding: 2px 6px; font-size: 10px; }
+  .result-coin-note { margin-top: 2px; font-size: 9px; line-height: 1.2; }
+}
+
+/* below 460px height: floor the cabinet and let the page scroll */
+@media (max-height: 460px) {
+  .cabinet { padding-left: 4px; padding-right: 4px; }
+  .deck { padding-left: 1px; padding-right: 1px; }
+  .deck-buttons { gap: 2px; }
 }
 
 /* wide screens get the whole control deck on one row and a wider cabinet */
@@ -1126,9 +1147,13 @@ button {
   .result-card { width: min(96%, 250px); padding: 6px 9px 7px; }
   .result-art { display: none; }
   .result-title { margin: 0 0 1px; font-size: 17px; }
-  .result-line { display: none; }
+  .result-line { margin-bottom: 3px; font-size: 9.5px; }
   .play-again { padding: 6px 8px; font-size: 10px; }
   .result-coin-note { margin-top: 5px; font-size: 10px; }
+}
+
+@media (orientation: landscape) and (max-height: 479px) {
+  .result-line { display: none; }
 }
 
 /* ultra-short landscape: shelf out, wider-ratio glass, tighter deck */
@@ -1139,7 +1164,14 @@ button {
   .prize-shelf { display: none; }
   .glass { aspect-ratio: 10 / 9; }
   .deck { padding: 4px 2px 5px; }
+  .deck-buttons { gap: 2px; padding: 0; }
   .drop-btn { width: 44px; }
+
+  .result { padding: 2px; }
+  .result-card { width: min(100%, 240px); padding: 3px 5px 4px; }
+  .result-title { margin: 0 0 1px; font-size: 16px; }
+  .play-again { padding: 2px 6px; font-size: 10px; }
+  .result-coin-note { margin-top: 2px; font-size: 9px; line-height: 1.2; }
 }
 
 /* ---------- reduced motion ---------- */
